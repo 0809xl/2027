@@ -105,6 +105,7 @@ UI_LABELS_BY_MODE: dict[ShowMode, dict[LanguageCode, dict[str, str]]] = {
                 "愿你在新的一年里一切顺遂、精彩纷呈。"
             ),
             "noteSignature": "- 亮宇",
+            "takePhoto": "与亲友合照留念",
         },
         "en": {
             "replay": "Replay",
@@ -122,6 +123,7 @@ UI_LABELS_BY_MODE: dict[ShowMode, dict[LanguageCode, dict[str, str]]] = {
                 "I hope you will have a great year ahead."
             ),
             "noteSignature": "- Liangyu",
+            "takePhoto": "Take a Photo With Friends and Family",
         },
     },
     "cny": {
@@ -141,6 +143,7 @@ UI_LABELS_BY_MODE: dict[ShowMode, dict[LanguageCode, dict[str, str]]] = {
                 "所有梦想都成真，收获满满的福运与美好回忆。"
             ),
             "noteSignature": "- 亮宇",
+            "takePhoto": "与亲友合照留念",
         },
         "en": {
             "replay": "Replay",
@@ -159,6 +162,7 @@ UI_LABELS_BY_MODE: dict[ShowMode, dict[LanguageCode, dict[str, str]]] = {
                 "pleasant memories, and all your dreams coming true."
             ),
             "noteSignature": "- Liangyu",
+            "takePhoto": "Take a Photo With Friends and Family",
         },
     },
 }
@@ -177,6 +181,7 @@ def build_cross_year_html(
     language: LanguageCode,
     user_name: str = "",
     mode: ShowMode = "newyear",
+    start_at_finale: bool = False,
 ) -> str:
     """Return a self-contained fullscreen HTML document for the New Year or CNY show."""
     lang: LanguageCode = "zh" if language == "zh" else "en"
@@ -188,6 +193,7 @@ def build_cross_year_html(
     lang_json = _safe_json_for_script(lang)
     mode_json = _safe_json_for_script(show_mode)
     name_json = _safe_json_for_script(cleaned_name)
+    start_finale_json = _safe_json_for_script(bool(start_at_finale))
 
     if show_mode == "cny":
         stage_bg = "radial-gradient(circle at 50% 50%, #2a0408 0%, #100103 58%, #020000 100%)"
@@ -199,6 +205,10 @@ def build_cross_year_html(
         dot_grad = "linear-gradient(90deg, #ff3b5c, #ffd166)"
         dot_shadow = "0 0 10px rgba(255, 190, 80, 0.85)"
         sig_color = "#f8d486"
+        cta_bg = "linear-gradient(135deg, #e11d48 0%, #f59e0b 100%)"
+        cta_border = "#ffe58f"
+        cta_glow = "rgba(255, 196, 61, 0.65)"
+        cta_glow_soft = "rgba(225, 29, 72, 0.45)"
     else:
         stage_bg = "radial-gradient(circle at 50% 50%, #150318 0%, #060009 58%, #000000 100%)"
         note_bg = "rgba(10, 6, 14, 0.9)"
@@ -209,6 +219,10 @@ def build_cross_year_html(
         dot_grad = "linear-gradient(90deg, #ff4da6, #c084fc)"
         dot_shadow = "0 0 10px rgba(255, 77, 166, 0.85)"
         sig_color = "rgba(255, 255, 255, 0.95)"
+        cta_bg = "linear-gradient(135deg, #ff3a98 0%, #9333ea 100%)"
+        cta_border = "#ffb8df"
+        cta_glow = "rgba(255, 77, 166, 0.68)"
+        cta_glow_soft = "rgba(168, 85, 247, 0.48)"
 
     return f"""<!DOCTYPE html>
 <html lang="{lang}">
@@ -422,6 +436,97 @@ def build_cross_year_html(
       color: #ffffff;
     }}
 
+    /* Eye-catching Take Photo CTA directly below 2027 (appears ~1s after final slide) */
+    .photo-cta-wrap {{
+      position: fixed;
+      left: 50%;
+      bottom: 72px;
+      transform: translateX(-50%) translateY(18px) scale(0.92);
+      z-index: 25;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.55s ease, transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+    }}
+
+    .photo-cta-wrap.visible {{
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateX(-50%) translateY(0) scale(1);
+    }}
+
+    .photo-cta-btn {{
+      position: relative;
+      overflow: hidden;
+      appearance: none;
+      border: 2px solid {cta_border};
+      background: {cta_bg};
+      color: #ffffff;
+      border-radius: 999px;
+      padding: 14px 30px;
+      font-family: inherit;
+      font-size: clamp(15px, 2.2vw, 18px);
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      white-space: nowrap;
+      box-shadow:
+        0 10px 34px rgba(0, 0, 0, 0.55),
+        0 0 28px {cta_glow},
+        0 0 56px {cta_glow_soft};
+      animation: ctaPulse 2.2s ease-in-out infinite;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }}
+
+    .photo-cta-btn::after {{
+      content: "";
+      position: absolute;
+      top: -50%;
+      left: -75%;
+      width: 50%;
+      height: 200%;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.42), transparent);
+      transform: rotate(22deg);
+      animation: ctaSheen 2.8s ease-in-out infinite;
+      pointer-events: none;
+    }}
+
+    @keyframes ctaPulse {{
+      0%, 100% {{
+        box-shadow:
+          0 10px 34px rgba(0, 0, 0, 0.55),
+          0 0 24px {cta_glow},
+          0 0 48px {cta_glow_soft};
+      }}
+      50% {{
+        box-shadow:
+          0 12px 42px rgba(0, 0, 0, 0.6),
+          0 0 38px {cta_glow},
+          0 0 74px {cta_glow_soft};
+      }}
+    }}
+
+    @keyframes ctaSheen {{
+      0% {{ left: -75%; }}
+      45%, 100% {{ left: 135%; }}
+    }}
+
+    .photo-cta-btn:hover {{
+      transform: translateY(-2px) scale(1.04);
+    }}
+
+    .photo-cta-btn:active {{
+      transform: translateY(0) scale(0.99);
+    }}
+
+    .photo-cta-btn svg {{
+      width: 20px;
+      height: 20px;
+      flex-shrink: 0;
+    }}
+
     .hud-bottom {{
       position: fixed;
       left: 50%;
@@ -539,6 +644,17 @@ def build_cross_year_html(
       </button>
     </div>
 
+    <div class="photo-cta-wrap" id="photo-cta-wrap" aria-hidden="true">
+      <button class="photo-cta-btn" id="btn-take-photo" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+          <circle cx="12" cy="13" r="4"/>
+        </svg>
+        <span id="take-photo-label"></span>
+        <span aria-hidden="true">✦</span>
+      </button>
+    </div>
+
     <div class="hud-bottom">
       <div class="progress-dots" id="progress-dots"></div>
       <div class="hint-text" id="hint-text"></div>
@@ -551,6 +667,7 @@ def build_cross_year_html(
       const MODE = {mode_json};
       const IS_CNY = MODE === "cny";
       const USER_NAME = {name_json};
+      const START_AT_FINALE = {start_finale_json};
       const SEQUENCE = {sequence_json};
       const LABELS = {labels_json};
 
@@ -587,15 +704,20 @@ def build_cross_year_html(
       const replayLabel = document.getElementById("replay-label");
       const progressDotsEl = document.getElementById("progress-dots");
       const hintTextEl = document.getElementById("hint-text");
+      const photoCtaWrap = document.getElementById("photo-cta-wrap");
+      const btnTakePhoto = document.getElementById("btn-take-photo");
+      const takePhotoLabel = document.getElementById("take-photo-label");
 
       // Populate personalized note safely via textContent
       noteSalutation.textContent = `${{LABELS.noteSalutationPrefix}}${{USER_NAME}}${{LABELS.noteSalutationSuffix}}`;
       noteBody.textContent = LABELS.noteBody;
       noteSignature.textContent = LABELS.noteSignature;
       btnNoteContinue.textContent = LABELS.noteContinue;
+      takePhotoLabel.textContent = LABELS.takePhoto;
 
-      soundIcon.innerHTML = ICONS.soundOff;
-      soundLabel.textContent = LABELS.soundOff;
+      soundIcon.innerHTML = ICONS.soundOn;
+      soundLabel.textContent = LABELS.soundOn;
+      btnSound.classList.add("active");
       pauseIcon.innerHTML = ICONS.pause;
       pauseLabel.textContent = LABELS.pause;
       replayLabel.textContent = LABELS.replay;
@@ -1428,7 +1550,9 @@ def build_cross_year_html(
 
           if (pts.length > 0) {{
             const offsetX = w * 0.5 - (minX + maxX) * 0.5;
-            const offsetY = h * 0.5 - (minY + maxY) * 0.5;
+            // Lift the final slide slightly so the Take Photo button sits cleanly below 2027
+            const verticalShift = kind === "finale" ? -h * 0.055 : 0;
+            const offsetY = h * 0.5 + verticalShift - (minY + maxY) * 0.5;
             for (let i = 0; i < pts.length; i++) {{
               pts[i].x += offsetX;
               pts[i].y += offsetY;
@@ -1936,16 +2060,23 @@ def build_cross_year_html(
       function startMusic() {{
         try {{
           if (!ensureAudioReady()) return;
-          if (audioCtx.state === "suspended") {{
-            audioCtx.resume();
-          }}
           isMusicOn = true;
           updateSoundUI();
+          if (audioCtx.state === "suspended") {{
+            audioCtx.resume().then(() => {{
+              if (audioCtx && isMusicOn) {{
+                nextStepTime = audioCtx.currentTime + 0.04;
+              }}
+            }}).catch(() => {{}});
+          }}
           if (musicScheduler) clearInterval(musicScheduler);
 
           nextStepTime = audioCtx.currentTime + 0.04;
           musicScheduler = setInterval(() => {{
             if (!isMusicOn || !audioCtx || audioCtx.state !== "running") return;
+            if (nextStepTime < audioCtx.currentTime - 0.35) {{
+              nextStepTime = audioCtx.currentTime + 0.04;
+            }}
             while (nextStepTime < audioCtx.currentTime + 0.14) {{
               scheduleStep(currentStep, nextStepTime);
               nextStepTime += STEP_SEC;
@@ -1954,6 +2085,25 @@ def build_cross_year_html(
           }}, 35);
         }} catch (_) {{}}
       }}
+
+      function unlockAudioOnGesture() {{
+        if (!isMusicOn) return;
+        if (!audioCtx) {{
+          startMusic();
+          return;
+        }}
+        if (audioCtx.state === "suspended") {{
+          audioCtx.resume().then(() => {{
+            if (audioCtx && isMusicOn) {{
+              nextStepTime = audioCtx.currentTime + 0.04;
+            }}
+          }}).catch(() => {{}});
+        }}
+      }}
+
+      ["pointerdown", "touchstart", "keydown"].forEach((evt) => {{
+        window.addEventListener(evt, unlockAudioOnGesture, {{ passive: true }});
+      }});
 
       function stopMusic() {{
         isMusicOn = false;
@@ -1977,11 +2127,17 @@ def build_cross_year_html(
       let slideTimer = 0;
       let isPaused = false;
       let reachedEnd = false;
+      let photoCtaTimer = null;
 
       function updateProgressUI() {{
         progressDotButtons.forEach((btn, idx) => {{
           btn.classList.toggle("current", idx === currentSlide);
         }});
+      }}
+
+      function setPhotoCtaVisible(visible) {{
+        photoCtaWrap.classList.toggle("visible", visible);
+        photoCtaWrap.setAttribute("aria-hidden", visible ? "false" : "true");
       }}
 
       function setNoteVisible(visible) {{
@@ -1990,11 +2146,17 @@ def build_cross_year_html(
         textCanvas.style.opacity = visible ? "0" : "1";
       }}
 
-      function showSlide(idx) {{
+      function showSlide(idx, immediateCta = false) {{
         currentSlide = Math.max(0, Math.min(idx, SEQUENCE.length - 1));
         slideTimer = 0;
         const item = SEQUENCE[currentSlide];
         reachedEnd = item.kind === "finale";
+
+        if (photoCtaTimer) {{
+          clearTimeout(photoCtaTimer);
+          photoCtaTimer = null;
+        }}
+        setPhotoCtaVisible(false);
 
         if (item.kind === "note") {{
           disperseAllDots();
@@ -2012,12 +2174,23 @@ def build_cross_year_html(
         }} else if (item.kind === "finale") {{
           finaleFireworkTimer = 0;
           launchFinaleVolley(6);
+          // Show the eye-catching Take Photo button ~1 second after the final slide appears
+          photoCtaTimer = setTimeout(() => {{
+            if (SEQUENCE[currentSlide]?.kind === "finale") {{
+              setPhotoCtaVisible(true);
+            }}
+          }}, immediateCta ? 260 : 1000);
         }}
       }}
 
       function jumpToSlide(idx) {{
-        showSlide(idx);
+        showSlide(idx, false);
       }}
+
+      btnTakePhoto.addEventListener("click", (ev) => {{
+        ev.stopPropagation();
+        window.parent.postMessage({{ type: "OPEN_PHOTO_BOOTH_2027" }}, "*");
+      }});
 
       noteCard.addEventListener("click", (ev) => {{
         ev.stopPropagation();
@@ -2140,7 +2313,13 @@ def build_cross_year_html(
         initHeartCanvas();
         initTextCanvas();
         await waitForFonts();
-        showSlide(0);
+        // Enable music on by default (with automatic gesture unlock fallback for strict browsers)
+        startMusic();
+        if (START_AT_FINALE) {{
+          showSlide(SEQUENCE.length - 1, true);
+        }} else {{
+          showSlide(0, false);
+        }}
         lastTime = performance.now();
         startTime = lastTime;
         requestAnimationFrame(animate);

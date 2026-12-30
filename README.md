@@ -1,15 +1,38 @@
 # 2027 Cross-Year & CNY Wishes Portal · 2027 跨年与新春祝福
 
-A bilingual (**English** / **中文**) Streamlit app that runs two seasonal, time-gated, full-screen particle wishes shows:
+A bilingual (**English** / **中文**) Streamlit app that runs two seasonal, time-gated, full-screen particle wishes shows, complete with a **Photo Booth** (virtual fireworks background filter + festive photo frame) and **live Google Sheets visitor logging**:
 
 - **Portal Schedule (UTC+8)**:
   - **Before Dec 31, 2026 11:00 PM**: Visitors see a personalized notice (`Dear <name>: This Portal only opens at Dec 31 2026 11PM.`).
   - **Dec 31, 2026 11:00 PM – Jan 20, 2027 11:58 PM**: **New Year 2026 → 2027 Cross-Year Wishes Portal** (pink/purple spaced Matrix rain, beating pink particle heart, morphing dot-matrix wishes, personal note, and multicolor fireworks finale).
   - **Jan 20, 2027 11:59 PM – Feb 5, 2027 7:59 PM**: After the New Year portal ends, visitors see that the CNY portal is temporarily unavailable until **5 Feb 2027 8PM** along with early Chinese New Year well wishes.
   - **From Feb 5, 2027 8:00 PM onward**: **Chinese New Year 2027 Festive Portal** (imperial crimson & gold spaced Matrix rain, swaying glowing particle Chinese lantern, Year of the Goat festive wishes, personal CNY note, and multicolor fireworks finale).
+- **Festive Photo Booth (Both Portals)**:
+  - An eye-catching **`Take a Photo With Friends and Family`** / **`与亲友合照留念`** button fades in directly below `2027` ~1 second after the final slide appears.
+  - Returning back to the portal resumes right on the **final slide** instead of restarting from `3 → 2 → 1`.
+  - Choose **`With Background`** / **`带背景`** (client-side MediaPipe person segmentation places the fireworks & final portal slide directly **behind the people**) or **`None`** / **`无背景`**.
+  - Wraps the photo in a decorative keepsake frame displaying the final slide's wish (`Happy New Year 2027` / `2027 新年快乐` or `Happy CNY 2027` / `2027 新春快乐`) with one-click HD PNG download.
+- **Live Google Sheets Visitor Log (`Index`, `Name`, `Language`, `Portal`, `Timestamp`)**:
+  - Automatically assigns sequential numerical indices (`1, 2, 3, ...`) and appends each visitor's name live to your Google Sheet (falls back to a local gitignored `visitors_log.csv` until configured).
 - **Admin Preview Access**:
   - Enter **`admintest`** for immediate access to the **New Year 2027** portal anytime.
   - Enter **`admintestcny`** for immediate access to the **CNY 2027** festive portal anytime.
+
+## Connect Live Google Sheets (2 Options)
+
+Copy [.streamlit/secrets.toml.example](.streamlit/secrets.toml.example) to `.streamlit/secrets.toml` (locally) or paste into **Streamlit Community Cloud → App Settings → Secrets**:
+
+### Option 1 — Google Apps Script Webhook (Easiest, 2 minutes)
+1. Open the [2027 Portal Visitors Google Sheet](https://docs.google.com/spreadsheets/d/1VFci47AgPWSmTgzEMDISgFg8VLpE0TahZ6RUs5BRc98/edit) → **Extensions → Apps Script**.
+2. Paste the contents of [`google_apps_script.gs`](google_apps_script.gs), save, and click **Deploy → New deployment → Web app** (*Execute as: Me*, *Who has access: Anyone*).
+3. Add the deployed URL to your Streamlit Secrets:
+   ```toml
+   gsheet_webhook_url = "https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID/exec"
+   ```
+
+### Option 2 — Google Service Account (`gspread`)
+1. Create a Google Cloud Service Account with the Google Sheets API enabled, and share your Google Sheet with its `client_email` as **Editor**.
+2. Add `gsheet_url` and `[gcp_service_account]` to your Streamlit Secrets (see `.streamlit/secrets.toml.example`).
 
 ## Run Locally
 
@@ -22,4 +45,4 @@ streamlit run app.py
 
 1. Push this repository to GitHub.
 2. Open [share.streamlit.io](https://share.streamlit.io) and select this repository.
-3. Set the main file path to `app.py` and deploy.
+3. Set the main file path to `app.py`, configure your Google Sheets secret, and deploy.

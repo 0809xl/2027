@@ -1,4 +1,4 @@
-"""2026 -> 2027 Cross-Year Wishes Streamlit Application."""
+"""2026 -> 2027 Cross-Year & CNY Wishes Streamlit Application."""
 
 from __future__ import annotations
 
@@ -8,7 +8,9 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 from animation import LanguageCode, ShowMode, build_cross_year_html
+from photo_booth import BackgroundMode, build_photo_booth_html, encode_image_data_uri
 from portal import get_gate_content, get_portal_status
+from sheets_logger import log_visitor
 
 GOOGLE_FONTS_LINK = (
     '<link rel="preconnect" href="https://fonts.googleapis.com" />'
@@ -16,6 +18,31 @@ GOOGLE_FONTS_LINK = (
     '<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@500;700;900'
     '&family=Noto+Serif+SC:wght@500;700&family=Outfit:wght@400;600;800;900&display=swap" rel="stylesheet" />'
 )
+
+BRIDGE_JS = """
+export default function(component) {
+  const { setTriggerValue } = component;
+  const onMessage = (ev) => {
+    if (ev && ev.data && ev.data.type === "OPEN_PHOTO_BOOTH_2027") {
+      setTriggerValue("open_photo_booth", Date.now());
+    }
+  };
+  window.addEventListener("message", onMessage);
+  return () => {
+    window.removeEventListener("message", onMessage);
+  };
+}
+"""
+
+
+@st.cache_resource
+def get_portal_bridge():
+    """Register the bidirectional postMessage listener once per server process."""
+    return st.components.v2.component(
+        "portal_photo_booth_bridge",
+        js=BRIDGE_JS,
+    )
+
 
 LANDING_CSS = """<style>
 header[data-testid="stHeader"],
@@ -27,7 +54,7 @@ footer,
 }
 
 .stApp,
-.stApp * {
+.stApp *:not([data-testid="stIconMaterial"]):not([class*="material-symbols"]) {
   font-family: "Outfit", "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif !important;
 }
 
@@ -348,30 +375,44 @@ div[data-testid="stButton"] > button:hover {
 }
 </style>"""
 
-SHOW_CSS = """<style>
+
+def _build_show_css(mode: ShowMode) -> str:
+    """Return full-screen show CSS with a clean top-left language switch button."""
+    if mode == "cny":
+        btn_border = "rgba(255, 209, 102, 0.36)"
+        hover_border = "rgba(255, 209, 102, 0.85)"
+        hover_bg = "rgba(220, 38, 38, 0.34)"
+        hover_shadow = "0 0 18px rgba(255, 190, 80, 0.4)"
+    else:
+        btn_border = "rgba(255, 133, 192, 0.34)"
+        hover_border = "rgba(255, 105, 180, 0.85)"
+        hover_bg = "rgba(255, 64, 154, 0.28)"
+        hover_shadow = "0 0 18px rgba(255, 77, 166, 0.4)"
+
+    return f"""<style>
 header[data-testid="stHeader"],
 [data-testid="stToolbar"],
 [data-testid="stDecoration"],
 footer,
-#MainMenu {
+#MainMenu {{
   display: none !important;
-}
+}}
 
 html, body, .stApp,
 [data-testid="stAppViewContainer"],
 section.main,
-.block-container {
+.block-container {{
   background: #000000 !important;
   margin: 0 !important;
   padding: 0 !important;
   max-width: 100vw !important;
   overflow: hidden !important;
-}
+}}
 
 iframe[data-testid="stIFrame"],
 iframe[title="streamlit_app"],
 [data-testid="stCustomComponentV1"] iframe,
-[data-testid="stElementContainer"] iframe {
+[data-testid="stElementContainer"] iframe {{
   position: fixed !important;
   top: 0 !important;
   left: 0 !important;
@@ -382,45 +423,154 @@ iframe[title="streamlit_app"],
   margin: 0 !important;
   padding: 0 !important;
   z-index: 1 !important;
-}
+}}
 
-div[data-testid="stButton"] {
+div[data-testid="stButton"] {{
   position: fixed !important;
   top: 16px !important;
   left: 16px !important;
   z-index: 100 !important;
   width: auto !important;
-}
+}}
 
-div[data-testid="stButton"] > button {
+div[data-testid="stButton"] > button {{
   border-radius: 999px !important;
-  border: 1px solid rgba(255, 133, 192, 0.34) !important;
+  border: 1px solid {btn_border} !important;
   background: rgba(16, 4, 18, 0.58) !important;
   color: rgba(255, 240, 248, 0.94) !important;
   backdrop-filter: blur(10px) !important;
   -webkit-backdrop-filter: blur(10px) !important;
   padding: 6px 14px !important;
   min-height: 36px !important;
+  white-space: nowrap !important;
   font-family: "Outfit", "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif !important;
   font-size: 13px !important;
   font-weight: 600 !important;
   transition: all 0.2s ease !important;
-}
+}}
 
-div[data-testid="stButton"] > button p {
+div[data-testid="stButton"] > button p {{
   font-family: "Outfit", "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif !important;
   font-size: 13px !important;
   font-weight: 600 !important;
   margin: 0 !important;
-}
+}}
 
-div[data-testid="stButton"] > button:hover {
-  border-color: rgba(255, 105, 180, 0.85) !important;
-  background: rgba(255, 64, 154, 0.28) !important;
-  box-shadow: 0 0 18px rgba(255, 77, 166, 0.4) !important;
+div[data-testid="stButton"] > button:hover {{
+  border-color: {hover_border} !important;
+  background: {hover_bg} !important;
+  box-shadow: {hover_shadow} !important;
   color: #ffffff !important;
-}
+}}
 </style>"""
+
+
+def _build_photo_booth_css(mode: ShowMode) -> str:
+    """Return dark festive styling for the Photo Booth page."""
+    if mode == "cny":
+        bg = "radial-gradient(circle at 50% 15%, rgba(185, 28, 28, 0.22) 0%, rgba(18, 3, 5, 1) 58%, #040001 100%)"
+        accent = "#ffd166"
+        border = "rgba(255, 209, 102, 0.34)"
+    else:
+        bg = "radial-gradient(circle at 50% 15%, rgba(255, 58, 152, 0.18) 0%, rgba(10, 3, 14, 1) 58%, #000000 100%)"
+        accent = "#ff85c0"
+        border = "rgba(255, 133, 192, 0.34)"
+
+    return f"""<style>
+header[data-testid="stHeader"],
+[data-testid="stToolbar"],
+[data-testid="stDecoration"],
+footer,
+#MainMenu {{
+  display: none !important;
+}}
+
+.stApp,
+.stApp *:not([data-testid="stIconMaterial"]):not([class*="material-symbols"]) {{
+  font-family: "Outfit", "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif !important;
+}}
+
+.stApp {{
+  background: {bg}, #000000 !important;
+  color: #ffffff !important;
+  min-height: 100vh !important;
+}}
+
+[data-testid="stAppViewContainer"] > .main,
+section.main {{
+  background: transparent !important;
+}}
+
+.block-container {{
+  max-width: 1080px !important;
+  padding: 1.4rem 1.8rem 2.2rem 1.8rem !important;
+}}
+
+.booth-header {{
+  margin-bottom: 1.1rem;
+}}
+
+.booth-title {{
+  font-size: clamp(1.7rem, 3.2vw, 2.3rem);
+  font-weight: 900;
+  color: #ffffff;
+  letter-spacing: 0.03em;
+  margin: 0 0 0.25rem 0;
+}}
+
+.booth-subtitle {{
+  font-size: 0.98rem;
+  color: rgba(255, 236, 244, 0.72);
+  margin: 0;
+}}
+
+.booth-section-label {{
+  font-size: 0.92rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: {accent};
+  margin: 0.4rem 0 0.25rem 0;
+}}
+
+div[data-testid="stRadio"] > div {{
+  background: rgba(18, 10, 22, 0.78);
+  border: 1px solid {border};
+  border-radius: 14px;
+  padding: 0.65rem 1rem;
+}}
+
+div[data-testid="stButton"] > button {{
+  border-radius: 999px !important;
+  border: 1px solid {border} !important;
+  background: rgba(18, 10, 22, 0.8) !important;
+  color: #ffffff !important;
+  padding: 6px 18px !important;
+  min-height: 38px !important;
+  font-size: 0.9rem !important;
+  font-weight: 600 !important;
+  box-shadow: none !important;
+}}
+
+div[data-testid="stButton"] > button p {{
+  font-family: "Outfit", "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif !important;
+  font-size: 0.9rem !important;
+  font-weight: 600 !important;
+  margin: 0 !important;
+}}
+
+div[data-testid="stButton"] > button:hover {{
+  border-color: {accent} !important;
+  background: rgba(255, 255, 255, 0.12) !important;
+}}
+
+[data-testid="stCameraInput"] > div,
+[data-testid="stFileUploader"] section {{
+  border-radius: 16px !important;
+  border: 1px solid {border} !important;
+  background: rgba(14, 8, 18, 0.82) !important;
+}}
+</style>"""
+
 
 st.set_page_config(
     page_title="2027 Cross-Year Wishes | 2027 跨年祝福",
@@ -437,6 +587,12 @@ if "started" not in st.session_state:
     st.session_state.started = False
 if "name_missing" not in st.session_state:
     st.session_state.name_missing = False
+if "photo_booth" not in st.session_state:
+    st.session_state.photo_booth = False
+if "start_at_finale" not in st.session_state:
+    st.session_state.start_at_finale = False
+if "last_logged_name" not in st.session_state:
+    st.session_state.last_logged_name = ""
 
 
 def select_language(lang: LanguageCode) -> None:
@@ -444,6 +600,8 @@ def select_language(lang: LanguageCode) -> None:
     st.session_state.language = lang
     st.session_state.started = False
     st.session_state.name_missing = False
+    st.session_state.photo_booth = False
+    st.session_state.start_at_finale = False
 
 
 def reset_to_startup() -> None:
@@ -451,12 +609,27 @@ def reset_to_startup() -> None:
     st.session_state.language = None
     st.session_state.started = False
     st.session_state.name_missing = False
+    st.session_state.photo_booth = False
+    st.session_state.start_at_finale = False
 
 
 def back_to_name_prompt() -> None:
     """Return to the name prompt screen while keeping the chosen language."""
     st.session_state.started = False
     st.session_state.name_missing = False
+    st.session_state.photo_booth = False
+    st.session_state.start_at_finale = False
+
+
+def open_photo_booth() -> None:
+    """Switch from the active portal show into the Photo Booth."""
+    st.session_state.photo_booth = True
+
+
+def close_photo_booth() -> None:
+    """Return from the Photo Booth straight to the portal's final slide (not restarting)."""
+    st.session_state.photo_booth = False
+    st.session_state.start_at_finale = True
 
 
 def render_startup_page() -> None:
@@ -499,7 +672,7 @@ def render_startup_page() -> None:
 
 
 def render_name_prompt_page(lang: LanguageCode) -> None:
-    """Ask the user for their name before checking portal schedule / starting."""
+    """Ask the user for their name, log to Google Sheets, and launch portal."""
     st.markdown(GOOGLE_FONTS_LINK, unsafe_allow_html=True)
     st.markdown(LANDING_CSS, unsafe_allow_html=True)
 
@@ -542,9 +715,17 @@ def render_name_prompt_page(lang: LanguageCode) -> None:
     if submitted:
         cleaned = entered_name.strip()
         if cleaned:
+            portal_status = get_portal_status(cleaned)
+            # Log once per new visitor name submission (no duplicates on UI reruns)
+            if cleaned != st.session_state.last_logged_name:
+                log_visitor(name=cleaned, language=lang, portal_status=portal_status)
+                st.session_state.last_logged_name = cleaned
+
             st.session_state.user_name = cleaned
             st.session_state.started = True
             st.session_state.name_missing = False
+            st.session_state.photo_booth = False
+            st.session_state.start_at_finale = False
             st.rerun()
         else:
             st.session_state.name_missing = True
@@ -613,19 +794,143 @@ def render_portal_gate_page(
             st.button(content["back_label"], key="gate_back_closed", on_click=back_to_name_prompt)
 
 
+def render_photo_booth_page(
+    lang: LanguageCode,
+    user_name: str,
+    mode: ShowMode,
+) -> None:
+    """Render the festive Photo Booth for snapping/uploading a framed photo with loved ones."""
+    st.markdown(GOOGLE_FONTS_LINK, unsafe_allow_html=True)
+    st.markdown(_build_photo_booth_css(mode), unsafe_allow_html=True)
+
+    if lang == "zh":
+        title = "2027 新春合照馆" if mode == "cny" else "2027 跨年合照馆"
+        subtitle = (
+            "与挚爱亲友拍下新春纪念照，烟花背景滤镜将呈现在人物后方"
+            if mode == "cny"
+            else "与挚爱亲友拍下跨年纪念照，烟花背景滤镜将呈现在人物后方"
+        )
+        back_portal_label = "← 返回终场画面"
+        bg_heading = "1. 选择人物后方背景滤镜"
+        bg_options = ["带背景", "无背景"]
+        capture_heading = "2. 拍摄或上传合照"
+        tab_camera = "现场拍照"
+        tab_upload = "上传照片"
+        camera_label = "点击下方拍照按钮与亲友合影"
+        upload_label = "选择一张与亲友的合照 (JPG / PNG / WebP)"
+        preview_heading = "纪念相框实时预览"
+    else:
+        title = "CNY 2027 Photo Booth" if mode == "cny" else "2027 New Year Photo Booth"
+        subtitle = (
+            "Snap a festive photo with friends and family — fireworks & portal deco appear right behind you"
+            if mode == "cny"
+            else "Snap a New Year photo with friends and family — fireworks & portal deco appear right behind you"
+        )
+        back_portal_label = "← Back to Portal"
+        bg_heading = "1. Choose Background Filter"
+        bg_options = ["With Background", "None"]
+        capture_heading = "2. Take or Upload Your Photo"
+        tab_camera = "Take Photo"
+        tab_upload = "Upload Photo"
+        camera_label = "Snap a photo with friends and family"
+        upload_label = "Choose a photo with friends and family (JPG / PNG / WebP)"
+        preview_heading = "Live Framed Photo Preview"
+
+    top_left, _ = st.columns([1, 4])
+    with top_left:
+        st.button(back_portal_label, key="booth_back_to_portal", on_click=close_photo_booth)
+
+    st.markdown(
+        f"""<div class="booth-header">
+  <div class="booth-title">{html.escape(title)}</div>
+  <p class="booth-subtitle">{html.escape(subtitle)}</p>
+</div>""",
+        unsafe_allow_html=True,
+    )
+
+    left_col, right_col = st.columns([1.05, 1.0], gap="large")
+
+    with left_col:
+        st.markdown(
+            f'<div class="booth-section-label">{html.escape(bg_heading)}</div>',
+            unsafe_allow_html=True,
+        )
+        selected_bg = st.radio(
+            bg_heading,
+            options=bg_options,
+            index=0,
+            horizontal=True,
+            label_visibility="collapsed",
+            key=f"booth_bg_{mode}_{lang}",
+        )
+        bg_mode: BackgroundMode = "portal" if selected_bg == bg_options[0] else "none"
+
+        st.markdown(
+            f'<div class="booth-section-label" style="margin-top: 1.1rem;">{html.escape(capture_heading)}</div>',
+            unsafe_allow_html=True,
+        )
+        cam_tab, upload_tab = st.tabs([tab_camera, tab_upload])
+        with cam_tab:
+            cam_photo = st.camera_input(
+                camera_label,
+                key=f"booth_camera_{mode}_{lang}",
+            )
+        with upload_tab:
+            uploaded_photo = st.file_uploader(
+                upload_label,
+                type=["png", "jpg", "jpeg", "webp"],
+                key=f"booth_upload_{mode}_{lang}",
+            )
+
+    chosen_file = cam_photo if cam_photo is not None else uploaded_photo
+    photo_data_uri = ""
+    if chosen_file is not None:
+        photo_bytes = chosen_file.getvalue()
+        photo_mime = getattr(chosen_file, "type", None) or "image/jpeg"
+        photo_data_uri = encode_image_data_uri(photo_bytes, photo_mime)
+
+    with right_col:
+        st.markdown(
+            f'<div class="booth-section-label" style="text-align: center;">{html.escape(preview_heading)}</div>',
+            unsafe_allow_html=True,
+        )
+        booth_html = build_photo_booth_html(
+            language=lang,
+            mode=mode,
+            background=bg_mode,
+            user_name=user_name,
+            photo_data_uri=photo_data_uri,
+        )
+        components.html(booth_html, height=640, scrolling=False)
+
+
 def render_wishes_show(
     lang: LanguageCode,
     user_name: str,
     mode: ShowMode = "newyear",
+    start_at_finale: bool = False,
 ) -> None:
-    """Render the full-viewport New Year or CNY canvas show with a floating back button."""
+    """Render the full-viewport New Year or CNY show + v2 Take Photo bridge."""
     st.markdown(GOOGLE_FONTS_LINK, unsafe_allow_html=True)
-    st.markdown(SHOW_CSS, unsafe_allow_html=True)
+    st.markdown(_build_show_css(mode), unsafe_allow_html=True)
 
     back_label = "← 语言 / Language" if lang == "zh" else "← Language / 语言"
     st.button(back_label, key="back_to_start", on_click=reset_to_startup)
 
-    html_content = build_cross_year_html(lang, user_name, mode=mode)
+    # Mount the v2 bidirectional listener so the eye-catching Take Photo button
+    # below 2027 (appearing ~1s after the final slide) opens the Photo Booth seamlessly.
+    bridge = get_portal_bridge()
+    bridge(
+        key=f"portal_bridge_{mode}_{lang}",
+        on_open_photo_booth_change=open_photo_booth,
+    )
+
+    html_content = build_cross_year_html(
+        lang,
+        user_name,
+        mode=mode,
+        start_at_finale=start_at_finale,
+    )
     components.html(html_content, height=900, scrolling=False)
 
 
@@ -635,10 +940,21 @@ elif not st.session_state.started:
     render_name_prompt_page(st.session_state.language)
 else:
     portal_status = get_portal_status(st.session_state.user_name)
-    if portal_status == "newyear_open":
-        render_wishes_show(st.session_state.language, st.session_state.user_name, mode="newyear")
-    elif portal_status == "cny_open":
-        render_wishes_show(st.session_state.language, st.session_state.user_name, mode="cny")
+    if portal_status in ("newyear_open", "cny_open"):
+        active_mode: ShowMode = "cny" if portal_status == "cny_open" else "newyear"
+        if st.session_state.photo_booth:
+            render_photo_booth_page(
+                st.session_state.language,
+                st.session_state.user_name,
+                mode=active_mode,
+            )
+        else:
+            render_wishes_show(
+                st.session_state.language,
+                st.session_state.user_name,
+                mode=active_mode,
+                start_at_finale=st.session_state.start_at_finale,
+            )
     else:
         render_portal_gate_page(
             portal_status,
