@@ -1551,7 +1551,9 @@ def render_admin_edit_page(device_version: DeviceVersion) -> None:
             st.rerun()
 
     cfg = load_live_config()
-    override_mode, ny_open_dt, ny_close_dt, cny_open_dt = get_schedule_settings(cfg)
+    use_auto_sched, ny_locked_val, cny_locked_val, ny_open_dt, ny_close_dt, cny_open_dt = (
+        get_schedule_settings(cfg)
+    )
     now_dt = current_portal_time()
     visitor_status = get_portal_status("VisitorPreview", now=now_dt, config=cfg)
 
@@ -1585,35 +1587,42 @@ def render_admin_edit_page(device_version: DeviceVersion) -> None:
     notes = cfg["notes"]
     gates = cfg["gates"]
 
-    override_choices = [
-        ("schedule", "Follow Automatic Schedule (UTC+8)"),
-        ("force_newyear_open", "Force OPEN — New Year 2027 Now"),
-        ("force_cny_open", "Force OPEN — CNY 2027 Now"),
-        ("force_before_open", "Force LOCK — Before Opening Notice"),
-        ("force_cny_unavailable", "Force LOCK — CNY Waiting Notice"),
-    ]
-    override_keys = [k for k, _ in override_choices]
-    override_label_map = dict(override_choices)
-    cur_override_idx = override_keys.index(override_mode) if override_mode in override_keys else 0
-
     with st.form(f"admin_editor_form_{rev}", clear_on_submit=False):
         tab_sched, tab_ny, tab_cny, tab_gates = st.tabs(
             ["Schedule & Lock", "New Year Texts", "CNY Texts", "Lock Notices"]
         )
 
         with tab_sched:
-            st.markdown('<div class="admin-section-title">Instant Portal Override</div>', unsafe_allow_html=True)
-            chosen_override = st.selectbox(
-                "Portal Access Mode",
-                options=override_keys,
-                index=cur_override_idx,
-                format_func=lambda k: override_label_map[k],
-                key=f"adm_override_{rev}",
+            st.markdown('<div class="admin-section-title">Portal Access Switches</div>', unsafe_allow_html=True)
+            st.markdown(
+                '<p class="admin-hint">Turn Automatic Schedule ON to follow the dates below, or turn it OFF to manually lock/unlock either portal with the two lock switches.</p>',
+                unsafe_allow_html=True,
             )
+            use_auto_switch = st.toggle(
+                "Automatic Schedule (UTC+8)",
+                value=use_auto_sched,
+                help="ON = Follow the automatic open/close dates below. OFF = Use the manual New Year Lock and CNY Lock switches.",
+                key=f"adm_auto_sched_{rev}",
+            )
+            lock_col1, lock_col2 = st.columns(2)
+            with lock_col1:
+                ny_lock_switch = st.toggle(
+                    "New Year Lock",
+                    value=ny_locked_val,
+                    help="When Automatic Schedule is OFF: ON = Locked, OFF = Open New Year 2027 Portal immediately.",
+                    key=f"adm_ny_lock_{rev}",
+                )
+            with lock_col2:
+                cny_lock_switch = st.toggle(
+                    "CNY Lock",
+                    value=cny_locked_val,
+                    help="When Automatic Schedule is OFF: ON = Locked, OFF = Open CNY 2027 Portal immediately.",
+                    key=f"adm_cny_lock_{rev}",
+                )
 
             st.markdown('<div class="admin-section-title">Automatic Schedule Times (UTC+8)</div>', unsafe_allow_html=True)
             st.markdown(
-                '<p class="admin-hint">Used whenever Portal Access Mode is set to "Follow Automatic Schedule (UTC+8)".</p>',
+                '<p class="admin-hint">Active whenever Automatic Schedule (UTC+8) is switched ON.</p>',
                 unsafe_allow_html=True,
             )
 
@@ -1747,7 +1756,9 @@ def render_admin_edit_page(device_version: DeviceVersion) -> None:
 
         new_cfg = {
             "schedule": {
-                "override_mode": chosen_override,
+                "use_auto_schedule": bool(use_auto_switch),
+                "newyear_locked": bool(ny_lock_switch),
+                "cny_locked": bool(cny_lock_switch),
                 "newyear_open_at": f"{ny_open_d.strftime('%Y-%m-%d')} {ny_open_t.strftime('%H:%M')}",
                 "newyear_close_at": f"{ny_close_d.strftime('%Y-%m-%d')} {ny_close_t.strftime('%H:%M')}",
                 "cny_open_at": f"{cny_open_d.strftime('%Y-%m-%d')} {cny_open_t.strftime('%H:%M')}",

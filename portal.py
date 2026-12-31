@@ -45,15 +45,31 @@ def is_admin_edit_user(user_name: str) -> bool:
 
 def get_schedule_settings(
     config: dict[str, Any] | None = None,
-) -> tuple[str, datetime, datetime, datetime]:
-    """Return (override_mode, ny_open_at, ny_close_at, cny_open_at) from live config."""
+) -> tuple[bool, bool, bool, datetime, datetime, datetime]:
+    """Return (use_auto_schedule, newyear_locked, cny_locked, ny_open, ny_close, cny_open)."""
     cfg = config if isinstance(config, dict) else load_live_config()
     sched = cfg.get("schedule") if isinstance(cfg.get("schedule"), dict) else {}
-    override_mode = str(sched.get("override_mode") or "schedule").strip()
+
+    if "use_auto_schedule" in sched:
+        use_auto = bool(sched.get("use_auto_schedule"))
+        ny_locked = bool(sched.get("newyear_locked", True))
+        cny_locked = bool(sched.get("cny_locked", True))
+    else:
+        # Backward compatibility with earlier override_mode values
+        override_mode = str(sched.get("override_mode") or "schedule").strip()
+        if override_mode == "force_newyear_open":
+            use_auto, ny_locked, cny_locked = False, False, True
+        elif override_mode == "force_cny_open":
+            use_auto, ny_locked, cny_locked = False, True, False
+        elif override_mode in ("force_before_open", "force_cny_unavailable"):
+            use_auto, ny_locked, cny_locked = False, True, True
+        else:
+            use_auto, ny_locked, cny_locked = True, True, True
+
     ny_open = parse_portal_datetime(str(sched.get("newyear_open_at") or ""), PORTAL_OPEN_AT)
     ny_close = parse_portal_datetime(str(sched.get("newyear_close_at") or ""), PORTAL_CLOSE_AT)
     cny_open = parse_portal_datetime(str(sched.get("cny_open_at") or ""), CNY_OPEN_AT)
-    return (override_mode, ny_open, ny_close, cny_open)
+    return (use_auto, ny_locked, cny_locked, ny_open, ny_close, cny_open)
 
 
 def get_portal_status(
@@ -61,31 +77,31 @@ def get_portal_status(
     now: datetime | None = None,
     config: dict[str, Any] | None = None,
 ) -> PortalStatus:
-    """Determine portal state for the given user and time using live schedule settings.
+    """Determine portal state for the given user and time using live schedule & lock switches.
 
     - ``admintest`` -> immediate access to the New Year 2027 portal (``newyear_open``)
     - ``admintestcny`` -> immediate access to the CNY 2027 portal (``cny_open``)
-    - Honors any admin override mode (``force_newyear_open``, ``force_cny_open``,
-      ``force_before_open``, ``force_cny_unavailable``) when set.
-    - Otherwise compares UTC+8 time against the live ``newyear_open_at``,
-      ``newyear_close_at``, and ``cny_open_at`` schedule.
+    - When ``use_auto_schedule`` is True -> follows UTC+8 open/close times.
+    - When ``use_auto_schedule`` is False -> follows manual ``newyear_locked`` & ``cny_locked`` switches.
     """
     if is_admin_newyear_user(user_name):
         return "newyear_open"
     if is_admin_cny_user(user_name):
         return "cny_open"
 
-    override_mode, ny_open, ny_close, cny_open = get_schedule_settings(config)
-    override_map: dict[str, PortalStatus] = {
-        "force_newyear_open": "newyear_open",
-        "force_cny_open": "cny_open",
-        "force_before_open": "before_open",
-        "force_cny_unavailable": "cny_unavailable",
-    }
-    if override_mode in override_map:
-        return override_map[override_mode]
-
+    use_auto, ny_locked, cny_locked, ny_open, ny_close, cny_open = get_schedule_settings(config)
     check_time = now.astimezone(PORTAL_TZ) if now is not None else current_portal_time()
+
+    if not use_auto:
+        if not ny_locked and cny_locked:
+            return "newyear_open"
+        if ny_locked and not cny_locked:
+            return "cny_open"
+        if not ny_locked and not cny_locked:
+            return "cny_open" if check_time >= ny_close else "newyear_open"
+        # Both locked
+        return "cny_unavailable" if check_time >= ny_close else "before_open"
+
     if check_time < ny_open:
         return "before_open"
     if check_time < ny_close:
@@ -140,7 +156,7 @@ def get_gate_content(
     cfg = config if isinstance(config, dict) else load_live_config()
     gates = cfg.get("gates") if isinstance(cfg.get("gates"), dict) else {}
     notes = cfg.get("notes") if isinstance(cfg.get("notes"), dict) else {}
-    _, ny_open, _, cny_open = get_schedule_settings(cfg)
+    _, _, _, ny_open, _, cny_open = get_schedule_settings(cfg)
 
     check_time = now.astimezone(PORTAL_TZ) if now is not None else current_portal_time()
     cleaned_name = user_name.strip() or ("朋友" if lang == "zh" else "Friend")

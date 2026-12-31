@@ -39,7 +39,9 @@ def get_default_config() -> dict[str, Any]:
     return {
         "updated_at": "",
         "schedule": {
-            "override_mode": "schedule",
+            "use_auto_schedule": True,
+            "newyear_locked": True,
+            "cny_locked": True,
             "newyear_open_at": "2026-12-31 23:00",
             "newyear_close_at": "2027-01-20 23:59",
             "cny_open_at": "2027-02-05 20:00",
