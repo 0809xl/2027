@@ -126,6 +126,66 @@ export default function(component) {
 """
 
 
+GATE_COUNTDOWN_JS = """
+export default function(component) {
+  const { data, setTriggerValue } = component;
+  const targetIso = data && data.targetIso;
+  if (!targetIso) return;
+  const targetMs = Date.parse(targetIso);
+  if (Number.isNaN(targetMs)) return;
+
+  const lang = (data && data.lang) || "en";
+  const prefix = (data && data.prefix) || (lang === "zh" ? "距离开启还有 " : "Opens in ");
+  let triggered = false;
+
+  const formatRemaining = (sec) => {
+    const days = Math.floor(sec / 86400);
+    let rem = sec % 86400;
+    const hours = Math.floor(rem / 3600);
+    rem = rem % 3600;
+    const mins = Math.floor(rem / 60);
+    const secs = rem % 60;
+    if (lang === "zh") {
+      const p = [];
+      if (days) p.push(`${days}天`);
+      if (hours || days) p.push(`${hours}小时`);
+      if (mins || hours || days) p.push(`${mins}分钟`);
+      if (days === 0 && hours === 0) p.push(`${secs}秒`);
+      return prefix + p.join(" ");
+    }
+    const p = [];
+    if (days) p.push(`${days}d`);
+    if (hours || days) p.push(`${hours}h`);
+    if (mins || hours || days) p.push(`${mins}m`);
+    if (days === 0 && hours === 0) p.push(`${secs}s`);
+    return prefix + p.join(" ");
+  };
+
+  const tick = () => {
+    const remainingSec = Math.floor((targetMs - Date.now()) / 1000);
+    const el = document.querySelector(".gate-meta");
+    if (remainingSec <= 0) {
+      if (el) {
+        el.textContent = lang === "zh" ? "传送门正在开启……" : "Opening portal now...";
+      }
+      if (!triggered) {
+        triggered = true;
+        setTriggerValue("reached", Date.now());
+      }
+      return;
+    }
+    if (el) {
+      el.textContent = formatRemaining(remainingSec);
+    }
+  };
+
+  tick();
+  const id = setInterval(tick, 1000);
+  return () => clearInterval(id);
+}
+"""
+
+
 @st.cache_resource
 def get_portal_bridge():
     """Register the bidirectional postMessage listener once per server process."""
@@ -141,6 +201,15 @@ def get_device_probe():
     return st.components.v2.component(
         "portal_device_telemetry_probe",
         js=DEVICE_PROBE_JS,
+    )
+
+
+@st.cache_resource
+def get_gate_countdown_ticker():
+    """Register the live second-by-second countdown ticker for locked gate screens."""
+    return st.components.v2.component(
+        "portal_gate_countdown_ticker",
+        js=GATE_COUNTDOWN_JS,
     )
 
 
@@ -196,7 +265,8 @@ section.main {{
   background: transparent !important;
 }}
 
-[class*="st-key-device_probe"] {{
+[class*="st-key-device_probe"],
+[class*="st-key-gate_ticker"] {{
   position: fixed !important;
   width: 0 !important;
   height: 0 !important;
@@ -1270,11 +1340,12 @@ def render_name_prompt_page(lang: LanguageCode, device_version: DeviceVersion) -
                 st.session_state.admin_feedback = None
                 st.rerun()
 
-            portal_status = get_portal_status(cleaned)
-            info = st.session_state.device_info
-            device_type_log = format_device_type_for_log(info, device_version)
             spinner_msg = "正在开启传送门……" if lang == "zh" else "Opening portal..."
             with st.spinner(spinner_msg):
+                fresh_cfg = load_live_config(force_refresh=True)
+                portal_status = get_portal_status(cleaned, config=fresh_cfg)
+                info = st.session_state.device_info
+                device_type_log = format_device_type_for_log(info, device_version)
                 log_visitor(
                     name=cleaned,
                     language=lang,
@@ -1352,6 +1423,19 @@ def render_portal_gate_page(
 
     st.markdown("\n".join(card_parts), unsafe_allow_html=True)
 
+    # Live second-by-second countdown ticker that auto-opens the portal at 0s!
+    if content.get("target_iso"):
+        ticker = get_gate_countdown_ticker()
+        ticker(
+            key=f"gate_ticker_{gate_status}_{lang}",
+            data={
+                "targetIso": content["target_iso"],
+                "lang": lang,
+                "prefix": content.get("prefix", ""),
+            },
+            on_reached_change=lambda: load_live_config(force_refresh=True),
+        )
+
     with st.container(key="compact_action_gate"):
         if content["refresh_label"]:
             if device_version == "phone":
@@ -1360,6 +1444,7 @@ def render_portal_gate_page(
                     key="gate_refresh",
                     use_container_width=True,
                 ):
+                    load_live_config(force_refresh=True)
                     st.rerun()
                 st.button(
                     content["back_label"],
@@ -1373,6 +1458,7 @@ def render_portal_gate_page(
                     st.button(content["back_label"], key="gate_back", on_click=back_to_name_prompt)
                 with col_right:
                     if st.button(content["refresh_label"], key="gate_refresh"):
+                        load_live_config(force_refresh=True)
                         st.rerun()
         else:
             st.button(

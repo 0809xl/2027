@@ -28,7 +28,7 @@ logger = logging.getLogger(__name__)
 
 PORTAL_TZ = timezone(timedelta(hours=8))
 LOCAL_CONFIG_PATH = Path(__file__).resolve().parent / "portal_config.json"
-REMOTE_CACHE_TTL_SEC = 30.0
+REMOTE_CACHE_TTL_SEC = 10.0
 
 _cache_lock_ts: float = 0.0
 _cached_config: dict[str, Any] | None = None
@@ -271,12 +271,12 @@ def _fetch_remote_config_via_webhook() -> dict[str, Any] | None:
         try:
             import requests
 
-            resp = requests.get(target_url, timeout=4, allow_redirects=True)
+            resp = requests.get(target_url, timeout=10, allow_redirects=True)
             if resp.status_code >= 400:
                 return None
             raw = resp.text
         except ImportError:
-            with urlrequest.urlopen(target_url, timeout=4) as resp:
+            with urlrequest.urlopen(target_url, timeout=10) as resp:
                 raw = resp.read().decode("utf-8", errors="ignore")
 
         body = json.loads(raw)
@@ -373,7 +373,12 @@ def load_live_config(
     merged = _deep_merge(defaults, chosen_override) if chosen_override else defaults
     if local_path == LOCAL_CONFIG_PATH:
         _cached_config = copy.deepcopy(merged)
-        _cache_lock_ts = now_mono
+        # If remote fetch failed while a webhook is configured and no local override exists,
+        # retry soon (after 2s) instead of caching defaults for the full TTL.
+        if chosen_override is None and allow_remote and _read_secret("gsheet_webhook_url"):
+            _cache_lock_ts = now_mono - max(0.0, REMOTE_CACHE_TTL_SEC - 2.0)
+        else:
+            _cache_lock_ts = now_mono
     return merged
 
 
