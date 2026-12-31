@@ -254,6 +254,87 @@ UI_LABELS_BY_MODE: dict[ShowMode, dict[LanguageCode, dict[str, str]]] = {
 WISH_SEQUENCES = WISH_SEQUENCES_BY_MODE["newyear"]
 UI_LABELS = UI_LABELS_BY_MODE["newyear"]
 
+SPECIAL_FRIEND_NAMES: frozenset[str] = frozenset(
+    {
+        "hilda",
+        "presly",
+        "presley",
+        "miron",
+        "alice",
+        "renjun",
+        "ren jun",
+        "ching hsin",
+        "chinghsin",
+        "jing xin",
+        "jingxin",
+    }
+)
+JARETH_NAME = "jareth"
+
+
+def resolve_personal_note(
+    show_mode: ShowMode,
+    lang: LanguageCode,
+    cleaned_name: str,
+) -> tuple[str, str, str, int]:
+    """Return (display_name, note_body, note_signature, note_duration_ms) for a visitor."""
+    defaults = UI_LABELS_BY_MODE[show_mode][lang]
+    default_body = defaults["noteBody"]
+    default_sig = defaults["noteSignature"]
+
+    if show_mode != "newyear":
+        return (cleaned_name, default_body, default_sig, 9000)
+
+    normalized = " ".join(cleaned_name.lower().split())
+
+    if normalized == JARETH_NAME:
+        display_name = "Jareth" if cleaned_name.islower() else cleaned_name
+        if lang == "zh":
+            return (
+                display_name,
+                (
+                    "很开心能和你成为朋友，在这个起起伏伏的一年里彼此陪伴。"
+                    "你真是一位很棒的朋友，和你在一起总是让我感到非常开心。"
+                    "希望你这一年过得愉快，祝你 2027 新年快乐！"
+                ),
+                "- 满怀爱意，亮宇",
+                13000,
+            )
+        return (
+            display_name,
+            (
+                "It has been a great time being friends together, and being with you in a year "
+                "full of ups and downs. You are such a wonderful friend and being with you makes "
+                "me feel happy. I hope you have a pleasant year so far, and wish you a Happy New Year 2027."
+            ),
+            "- Lots of love, Liangyu",
+            13000,
+        )
+
+    if normalized in SPECIAL_FRIEND_NAMES:
+        if lang == "zh":
+            return (
+                cleaned_name,
+                (
+                    "很开心能和你成为朋友，在这个起起伏伏的一年里彼此陪伴。"
+                    "希望你这一年过得愉快，祝你 2027 新年快乐！"
+                ),
+                "- 亮宇",
+                11000,
+            )
+        return (
+            cleaned_name,
+            (
+                "It has been a great time being friends together, and being with you in a year "
+                "full of ups and downs. I hope you have a pleasant year so far, and wish you "
+                "a Happy New Year 2027."
+            ),
+            "- Liangyu",
+            11000,
+        )
+
+    return (cleaned_name, default_body, default_sig, 9000)
+
 
 def _safe_json_for_script(value: object) -> str:
     """Serialize JSON safely for embedding inside an inline HTML <script> tag."""
@@ -280,12 +361,23 @@ def build_cross_year_html(
     sequence_source = (
         PHONE_WISH_SEQUENCES_BY_MODE if ver == "phone" else WISH_SEQUENCES_BY_MODE
     )
-    sequence_json = _safe_json_for_script(sequence_source[show_mode][lang])
-    labels_json = _safe_json_for_script(UI_LABELS_BY_MODE[show_mode][lang])
+    display_name, note_body, note_signature, note_duration = resolve_personal_note(
+        show_mode, lang, cleaned_name
+    )
+    sequence_items = [
+        {**item, "duration": note_duration} if item.get("kind") == "note" else dict(item)
+        for item in sequence_source[show_mode][lang]
+    ]
+    labels = dict(UI_LABELS_BY_MODE[show_mode][lang])
+    labels["noteBody"] = note_body
+    labels["noteSignature"] = note_signature
+
+    sequence_json = _safe_json_for_script(sequence_items)
+    labels_json = _safe_json_for_script(labels)
     lang_json = _safe_json_for_script(lang)
     mode_json = _safe_json_for_script(show_mode)
     version_json = _safe_json_for_script(ver)
-    name_json = _safe_json_for_script(cleaned_name)
+    name_json = _safe_json_for_script(display_name)
     start_finale_json = _safe_json_for_script(bool(start_at_finale))
     body_cls = "device-phone" if ver == "phone" else "device-laptop"
 
