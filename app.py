@@ -829,10 +829,11 @@ div[data-testid="stButton"] > button:hover {{
 
 
 def _build_admin_css(device_version: DeviceVersion) -> str:
-    """Return clean dark admin editor styling tailored for Phone or Laptop."""
+    """Return clean dark admin editor styling tailored for Phone (Handphone) or Laptop."""
     is_phone = device_version == "phone"
-    max_w = "460px" if is_phone else "980px"
-    pad = "1rem 0.95rem 2.5rem 0.95rem" if is_phone else "1.5rem 2rem 3rem 2rem"
+    max_w = "430px" if is_phone else "980px"
+    pad = "0.85rem 0.85rem 2.4rem 0.85rem" if is_phone else "1.5rem 2rem 3rem 2rem"
+    input_fs = "16px" if is_phone else "0.95rem"
     return f"""<style>
 header[data-testid="stHeader"],
 [data-testid="stToolbar"],
@@ -853,6 +854,7 @@ footer,
     #040207 !important;
   color: #ffffff !important;
   min-height: 100vh !important;
+  overflow-x: hidden !important;
 }}
 
 [data-testid="stAppViewContainer"] > .main,
@@ -866,50 +868,76 @@ section.main {{
 }}
 
 .admin-hero {{
-  margin: 0.75rem 0 1rem 0;
-  padding: 1.1rem 1.3rem;
-  border-radius: 18px;
+  margin: {"0.55rem 0 0.75rem 0" if is_phone else "0.75rem 0 1rem 0"};
+  padding: {"0.9rem 1rem" if is_phone else "1.1rem 1.3rem"};
+  border-radius: 16px;
   border: 1px solid rgba(255, 133, 192, 0.34);
   background: rgba(20, 8, 28, 0.85);
 }}
 
 .admin-title {{
-  font-size: {"1.4rem" if is_phone else "1.85rem"};
+  font-size: {"1.3rem" if is_phone else "1.85rem"};
   font-weight: 900;
   color: #ffffff;
   margin: 0 0 0.25rem 0;
 }}
 
 .admin-sub {{
-  font-size: 0.9rem;
+  font-size: {"0.8rem" if is_phone else "0.9rem"};
   color: rgba(255, 224, 240, 0.74);
-  margin: 0 0 0.6rem 0;
+  margin: 0 0 0.55rem 0;
+  line-height: 1.45;
 }}
 
 .admin-status-pill {{
   display: inline-block;
-  padding: 5px 13px;
+  padding: 5px 12px;
   border-radius: 999px;
-  font-size: 0.82rem;
+  font-size: {"0.76rem" if is_phone else "0.82rem"};
   font-weight: 700;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.02em;
   border: 1px solid rgba(255, 184, 223, 0.45);
   background: rgba(255, 58, 152, 0.2);
   color: #ffd6ec;
 }}
 
 .admin-section-title {{
-  font-size: 1.02rem;
+  font-size: {"0.96rem" if is_phone else "1.02rem"};
   font-weight: 800;
   color: #ff99d6;
-  margin: 0.85rem 0 0.35rem 0;
-  letter-spacing: 0.03em;
+  margin: {"0.75rem 0 0.3rem 0" if is_phone else "0.85rem 0 0.35rem 0"};
+  letter-spacing: 0.02em;
+}}
+
+.admin-slot-label {{
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: #ffd6ec;
+  margin: 0.75rem 0 0.25rem 0;
+  padding-top: 0.55rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
 }}
 
 .admin-hint {{
-  font-size: 0.84rem;
+  font-size: {"0.8rem" if is_phone else "0.84rem"};
   color: rgba(255, 224, 240, 0.68);
-  margin: 0 0 0.75rem 0;
+  margin: 0 0 0.65rem 0;
+  line-height: 1.45;
+}}
+
+/* Clean touch-friendly tabs on Phone */
+button[data-baseweb="tab"] {{
+  padding: {"8px 10px" if is_phone else "10px 16px"} !important;
+  font-size: {"0.84rem" if is_phone else "0.94rem"} !important;
+  font-weight: 700 !important;
+}}
+
+div[data-testid="stToggle"] {{
+  padding: {"6px 10px" if is_phone else "4px 6px"};
+  border-radius: 12px;
+  background: {"rgba(255, 255, 255, 0.04)" if is_phone else "transparent"};
+  border: {"1px solid rgba(255, 133, 192, 0.18)" if is_phone else "none"};
+  margin-bottom: {"0.35rem" if is_phone else "0.15rem"};
 }}
 
 div[data-testid="stTextInput"] input,
@@ -920,6 +948,11 @@ div[data-testid="stTimeInput"] input {{
   color: #ffffff !important;
   border: 1px solid rgba(255, 133, 192, 0.36) !important;
   border-radius: 12px !important;
+  font-size: {input_fs} !important;
+}}
+
+.st-key-admin_topbar [class*="st-key-version_switcher_"] {{
+  width: auto !important;
 }}
 
 div[data-testid="stButton"] > button,
@@ -929,8 +962,15 @@ div[data-testid="stFormSubmitButton"] > button {{
   background: rgba(24, 10, 32, 0.86) !important;
   color: #ffffff !important;
   font-weight: 700 !important;
-  min-height: 40px !important;
-  padding: 6px 18px !important;
+  font-size: {"0.84rem" if is_phone else "0.9rem"} !important;
+  min-height: {"38px" if is_phone else "40px"} !important;
+  padding: {"5px 13px" if is_phone else "6px 18px"} !important;
+  white-space: nowrap !important;
+}}
+
+div[data-testid="stFormSubmitButton"] > button {{
+  min-height: {"48px" if is_phone else "44px"} !important;
+  font-size: {"1rem" if is_phone else "0.98rem"} !important;
 }}
 
 div[data-testid="stFormSubmitButton"] > button,
@@ -947,8 +987,8 @@ div[data-testid="stFormSubmitButton"] > button:hover {{
 
 div[data-testid="stForm"] {{
   border: 1px solid rgba(255, 133, 192, 0.24) !important;
-  border-radius: 18px !important;
-  padding: {"1rem 0.9rem" if is_phone else "1.35rem 1.4rem"} !important;
+  border-radius: 16px !important;
+  padding: {"0.85rem 0.75rem" if is_phone else "1.35rem 1.4rem"} !important;
   background: rgba(14, 6, 20, 0.78) !important;
 }}
 </style>"""
@@ -1510,14 +1550,15 @@ def render_wishes_show(
 
 
 def render_admin_edit_page(device_version: DeviceVersion) -> None:
-    """Render the secret `adminedit` panel for live schedule and text editing."""
+    """Render the secret `adminedit` panel for live schedule and text editing (Phone & Laptop)."""
+    is_phone = device_version == "phone"
     st.markdown(GOOGLE_FONTS_LINK, unsafe_allow_html=True)
     st.markdown(_build_admin_css(device_version), unsafe_allow_html=True)
 
     # Optional PIN check if `admin_pin` is configured in Streamlit Secrets
     required_pin = str(_read_secret("admin_pin") or "").strip()
     if required_pin and not st.session_state.admin_pin_ok:
-        st.button("← Exit Admin Editor", key="adm_pin_exit", on_click=reset_to_startup)
+        st.button("← Exit" if is_phone else "← Exit Admin Editor", key="adm_pin_exit", on_click=reset_to_startup)
         st.markdown(
             """<div class="admin-hero">
   <div class="admin-title">Admin Editor Passcode</div>
@@ -1543,12 +1584,21 @@ def render_admin_edit_page(device_version: DeviceVersion) -> None:
         vertical_alignment="center",
         gap="small",
     ):
-        st.button("← Exit Admin Editor", key="adm_exit_btn", on_click=reset_to_startup)
-        if st.button("Reload Live Config", key="adm_reload_btn"):
+        st.button(
+            "← Exit" if is_phone else "← Exit Admin Editor",
+            key="adm_exit_btn",
+            on_click=reset_to_startup,
+        )
+        if not is_phone:
+            render_version_switcher("admin", lang="en", show_caption=False)
+        if st.button("Reload" if is_phone else "Reload Live Config", key="adm_reload_btn"):
             load_live_config(force_refresh=True)
             st.session_state.admin_form_rev += 1
             st.session_state.admin_feedback = ("info", "Reloaded latest live config.")
             st.rerun()
+
+    if is_phone:
+        render_version_switcher("admin", lang="en", show_caption=False)
 
     cfg = load_live_config()
     use_auto_sched, ny_locked_val, cny_locked_val, ny_open_dt, ny_close_dt, cny_open_dt = (
@@ -1558,17 +1608,22 @@ def render_admin_edit_page(device_version: DeviceVersion) -> None:
     visitor_status = get_portal_status("VisitorPreview", now=now_dt, config=cfg)
 
     status_labels = {
-        "before_open": "LOCKED — Before Opening Notice",
-        "newyear_open": "OPEN — New Year 2027 Portal",
-        "cny_unavailable": "LOCKED — CNY Waiting Notice",
-        "cny_open": "OPEN — CNY 2027 Portal",
+        "before_open": "LOCKED — Before Opening",
+        "newyear_open": "OPEN — New Year 2027",
+        "cny_unavailable": "LOCKED — CNY Waiting",
+        "cny_open": "OPEN — CNY 2027",
     }
     updated_at = str(cfg.get("updated_at") or "Built-in defaults")
+    sub_line = (
+        f"UTC+8: {now_dt.strftime('%m-%d %H:%M')}<br/>Saved: {html.escape(updated_at)}"
+        if is_phone
+        else f"Current time (UTC+8): {now_dt.strftime('%Y-%m-%d %H:%M')} &nbsp;·&nbsp; Last saved: {html.escape(updated_at)}"
+    )
     st.markdown(
         f"""<div class="admin-hero">
   <div class="admin-title">2027 Portal Admin Editor</div>
-  <p class="admin-sub">Current time (UTC+8): {now_dt.strftime("%Y-%m-%d %H:%M")} &nbsp;·&nbsp; Last saved: {html.escape(updated_at)}</p>
-  <span class="admin-status-pill">Live Visitor Status: {html.escape(status_labels.get(visitor_status, visitor_status))}</span>
+  <p class="admin-sub">{sub_line}</p>
+  <span class="admin-status-pill">Live Status: {html.escape(status_labels.get(visitor_status, visitor_status))}</span>
 </div>""",
         unsafe_allow_html=True,
     )
@@ -1586,16 +1641,21 @@ def render_admin_edit_page(device_version: DeviceVersion) -> None:
     wishes = cfg["wishes"]
     notes = cfg["notes"]
     gates = cfg["gates"]
+    wish_area_h = 160 if is_phone else 210
+
+    tab_labels = (
+        ["Schedule", "New Year", "CNY", "Notices"]
+        if is_phone
+        else ["Schedule & Lock", "New Year Texts", "CNY Texts", "Lock Notices"]
+    )
 
     with st.form(f"admin_editor_form_{rev}", clear_on_submit=False):
-        tab_sched, tab_ny, tab_cny, tab_gates = st.tabs(
-            ["Schedule & Lock", "New Year Texts", "CNY Texts", "Lock Notices"]
-        )
+        tab_sched, tab_ny, tab_cny, tab_gates = st.tabs(tab_labels)
 
         with tab_sched:
             st.markdown('<div class="admin-section-title">Portal Access Switches</div>', unsafe_allow_html=True)
             st.markdown(
-                '<p class="admin-hint">Turn Automatic Schedule ON to follow the dates below, or turn it OFF to manually lock/unlock either portal with the two lock switches.</p>',
+                '<p class="admin-hint">Automatic Schedule ON = follow dates below. OFF = control New Year Lock & CNY Lock manually (ON = Locked, OFF = Open Now).</p>',
                 unsafe_allow_html=True,
             )
             use_auto_switch = st.toggle(
@@ -1604,21 +1664,35 @@ def render_admin_edit_page(device_version: DeviceVersion) -> None:
                 help="ON = Follow the automatic open/close dates below. OFF = Use the manual New Year Lock and CNY Lock switches.",
                 key=f"adm_auto_sched_{rev}",
             )
-            lock_col1, lock_col2 = st.columns(2)
-            with lock_col1:
+            if is_phone:
                 ny_lock_switch = st.toggle(
                     "New Year Lock",
                     value=ny_locked_val,
                     help="When Automatic Schedule is OFF: ON = Locked, OFF = Open New Year 2027 Portal immediately.",
                     key=f"adm_ny_lock_{rev}",
                 )
-            with lock_col2:
                 cny_lock_switch = st.toggle(
                     "CNY Lock",
                     value=cny_locked_val,
                     help="When Automatic Schedule is OFF: ON = Locked, OFF = Open CNY 2027 Portal immediately.",
                     key=f"adm_cny_lock_{rev}",
                 )
+            else:
+                lock_col1, lock_col2 = st.columns(2)
+                with lock_col1:
+                    ny_lock_switch = st.toggle(
+                        "New Year Lock",
+                        value=ny_locked_val,
+                        help="When Automatic Schedule is OFF: ON = Locked, OFF = Open New Year 2027 Portal immediately.",
+                        key=f"adm_ny_lock_{rev}",
+                    )
+                with lock_col2:
+                    cny_lock_switch = st.toggle(
+                        "CNY Lock",
+                        value=cny_locked_val,
+                        help="When Automatic Schedule is OFF: ON = Locked, OFF = Open CNY 2027 Portal immediately.",
+                        key=f"adm_cny_lock_{rev}",
+                    )
 
             st.markdown('<div class="admin-section-title">Automatic Schedule Times (UTC+8)</div>', unsafe_allow_html=True)
             st.markdown(
@@ -1626,23 +1700,36 @@ def render_admin_edit_page(device_version: DeviceVersion) -> None:
                 unsafe_allow_html=True,
             )
 
-            c1, c2 = st.columns(2)
-            with c1:
-                ny_open_d = st.date_input("New Year Open Date", value=ny_open_dt.date(), key=f"adm_ny_od_{rev}")
-            with c2:
-                ny_open_t = st.time_input("New Year Open Time (UTC+8)", value=ny_open_dt.time().replace(second=0, microsecond=0), step=60, key=f"adm_ny_ot_{rev}")
+            if is_phone:
+                st.markdown('<div class="admin-slot-label">New Year 2027 — Open</div>', unsafe_allow_html=True)
+                ny_open_d = st.date_input("Open Date", value=ny_open_dt.date(), key=f"adm_ny_od_{rev}")
+                ny_open_t = st.time_input("Open Time (UTC+8)", value=ny_open_dt.time().replace(second=0, microsecond=0), step=60, key=f"adm_ny_ot_{rev}")
 
-            c3, c4 = st.columns(2)
-            with c3:
-                ny_close_d = st.date_input("New Year Close Date", value=ny_close_dt.date(), key=f"adm_ny_cd_{rev}")
-            with c4:
-                ny_close_t = st.time_input("New Year Close Time (UTC+8)", value=ny_close_dt.time().replace(second=0, microsecond=0), step=60, key=f"adm_ny_ct_{rev}")
+                st.markdown('<div class="admin-slot-label">New Year 2027 — Close</div>', unsafe_allow_html=True)
+                ny_close_d = st.date_input("Close Date", value=ny_close_dt.date(), key=f"adm_ny_cd_{rev}")
+                ny_close_t = st.time_input("Close Time (UTC+8)", value=ny_close_dt.time().replace(second=0, microsecond=0), step=60, key=f"adm_ny_ct_{rev}")
 
-            c5, c6 = st.columns(2)
-            with c5:
-                cny_open_d = st.date_input("CNY Portal Open Date", value=cny_open_dt.date(), key=f"adm_cny_od_{rev}")
-            with c6:
-                cny_open_t = st.time_input("CNY Portal Open Time (UTC+8)", value=cny_open_dt.time().replace(second=0, microsecond=0), step=60, key=f"adm_cny_ot_{rev}")
+                st.markdown('<div class="admin-slot-label">CNY 2027 — Open</div>', unsafe_allow_html=True)
+                cny_open_d = st.date_input("CNY Open Date", value=cny_open_dt.date(), key=f"adm_cny_od_{rev}")
+                cny_open_t = st.time_input("CNY Open Time (UTC+8)", value=cny_open_dt.time().replace(second=0, microsecond=0), step=60, key=f"adm_cny_ot_{rev}")
+            else:
+                c1, c2 = st.columns(2)
+                with c1:
+                    ny_open_d = st.date_input("New Year Open Date", value=ny_open_dt.date(), key=f"adm_ny_od_{rev}")
+                with c2:
+                    ny_open_t = st.time_input("New Year Open Time (UTC+8)", value=ny_open_dt.time().replace(second=0, microsecond=0), step=60, key=f"adm_ny_ot_{rev}")
+
+                c3, c4 = st.columns(2)
+                with c3:
+                    ny_close_d = st.date_input("New Year Close Date", value=ny_close_dt.date(), key=f"adm_ny_cd_{rev}")
+                with c4:
+                    ny_close_t = st.time_input("New Year Close Time (UTC+8)", value=ny_close_dt.time().replace(second=0, microsecond=0), step=60, key=f"adm_ny_ct_{rev}")
+
+                c5, c6 = st.columns(2)
+                with c5:
+                    cny_open_d = st.date_input("CNY Portal Open Date", value=cny_open_dt.date(), key=f"adm_cny_od_{rev}")
+                with c6:
+                    cny_open_t = st.time_input("CNY Portal Open Time (UTC+8)", value=cny_open_dt.time().replace(second=0, microsecond=0), step=60, key=f"adm_cny_ot_{rev}")
 
         with tab_ny:
             st.markdown('<div class="admin-section-title">New Year 2027 Wishes Slides</div>', unsafe_allow_html=True)
@@ -1653,7 +1740,7 @@ def render_admin_edit_page(device_version: DeviceVersion) -> None:
             ny_en_wishes_txt = st.text_area(
                 "English Wishes (1 slide per line)",
                 value="\n".join(wishes["newyear_en"]),
-                height=210,
+                height=wish_area_h,
                 key=f"adm_ny_en_w_{rev}",
             )
             ny_en_finale = st.text_input(
@@ -1664,7 +1751,7 @@ def render_admin_edit_page(device_version: DeviceVersion) -> None:
             ny_zh_wishes_txt = st.text_area(
                 "Chinese Wishes · 中文跨年祝福词 (每行一页，用 / 换行)",
                 value="\n".join(wishes["newyear_zh"]),
-                height=210,
+                height=wish_area_h,
                 key=f"adm_ny_zh_w_{rev}",
             )
             ny_zh_finale = st.text_input(
@@ -1813,7 +1900,11 @@ def render_admin_edit_page(device_version: DeviceVersion) -> None:
         st.caption(
             "Optional security tip: you can add `admin_pin = \"your-passcode\"` in Streamlit Cloud → App Settings → Secrets to require a PIN after entering `adminedit`."
         )
-        if st.button("Reset All Schedule & Texts to Built-In Defaults", key="adm_reset_defaults"):
+        if st.button(
+            "Reset All Schedule & Texts to Built-In Defaults",
+            key="adm_reset_defaults",
+            use_container_width=is_phone,
+        ):
             with st.spinner("Resetting to defaults..."):
                 ok, detail = reset_live_config()
             st.session_state.admin_feedback = (
