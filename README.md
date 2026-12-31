@@ -16,8 +16,8 @@ A bilingual (**English** / **中文**) Streamlit app that runs two seasonal, tim
   - Automatically detects whether the visitor is on a **Phone** or **Laptop** and switches to the matching layout — and visitors can also toggle manually between **`Laptop · 电脑版`** and **`Phone · 手机版`** anytime (or link directly with `?v=phone` / `?v=laptop`).
   - **Phone Version**: Portrait-wrapped wishes for bigger readable text, proportional mobile particle heart/lantern, compact icon-only top-right HUD (zero overlap on narrow screens), safe-wrapping glowing Take Photo button, and a single-column vertical Photo Booth.
   - **Laptop Version**: Widescreen side-by-side startup buttons, full labeled HUD controls, rich full-viewport fireworks, and a 2-column side-by-side Photo Booth.
-- **Live Google Sheets Visitor Log (`Index`, `Name`, `Language`, `Portal`, `Timestamp (UTC+8)`, `Device`)**:
-  - Automatically assigns sequential numerical indices (`1, 2, 3, ...`) and silently logs each visitor's name and detected device type (e.g. `Phone (iPhone)`, `Phone (Android)`, `Laptop (Mac)`, `Laptop (Windows)`) live to your Google Sheet (falls back to a local gitignored `visitors_log.csv` until configured).
+- **Live Google Sheets Visitor Log (`Index`, `Name`, `Language`, `Portal`, `Timestamp (UTC+8)`, `Device Type`, `Brand`, `Model`, `OS`)**:
+  - Automatically assigns sequential numerical indices (`1, 2, 3, ...`) and silently logs each visitor's name plus browser-detected **Device Type**, **Brand**, **Model** (via High-Entropy Client Hints on Android, screen-resolution model family on iPhone, and Apple Silicon/Intel on Mac), and **OS** live to your Google Sheet (falls back to a local gitignored `visitors_log.csv` until configured).
 - **Admin Preview Access**:
   - Enter **`admintest`** for immediate access to the **New Year 2027** portal anytime.
   - Enter **`admintestcny`** for immediate access to the **CNY 2027** festive portal anytime.

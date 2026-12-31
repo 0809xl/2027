@@ -15,7 +15,7 @@ function getTargetSheet_() {
 
 function doGet() {
   return ContentService.createTextOutput(
-    JSON.stringify({ ok: true, status: "ready", columns: 6 })
+    JSON.stringify({ ok: true, status: "ready", columns: 9 })
   ).setMimeType(ContentService.MimeType.JSON);
 }
 
@@ -24,10 +24,15 @@ function doPost(e) {
   lock.waitLock(10000);
   try {
     var sheet = getTargetSheet_();
+    var headers = ["Index", "Name", "Language", "Portal", "Timestamp (UTC+8)", "Device Type", "Brand", "Model", "OS"];
     if (sheet.getLastRow() === 0) {
-      sheet.appendRow(["Index", "Name", "Language", "Portal", "Timestamp (UTC+8)", "Device"]);
-    } else if (!String(sheet.getRange(1, 6).getValue() || "").trim()) {
-      sheet.getRange(1, 6).setValue("Device");
+      sheet.appendRow(headers);
+    } else {
+      var curF = String(sheet.getRange(1, 6).getValue() || "").trim();
+      var curI = String(sheet.getRange(1, 9).getValue() || "").trim();
+      if (!curF || curF === "Device" || !curI) {
+        sheet.getRange(1, 6, 1, 4).setValues([["Device Type", "Brand", "Model", "OS"]]);
+      }
     }
 
     var rawBody = (e && e.postData && e.postData.contents) ? e.postData.contents : "{}";
@@ -36,7 +41,10 @@ function doPost(e) {
     var language = String(body.language || "");
     var portal = String(body.portal || "");
     var timestamp = String(body.timestamp || "");
-    var device = String(body.device || "");
+    var deviceType = String(body.device_type || body.device || "");
+    var brand = String(body.brand || "");
+    var model = String(body.model || "");
+    var osName = String(body.os || "");
 
     if (!name) {
       return ContentService.createTextOutput(
@@ -57,10 +65,18 @@ function doPost(e) {
       nextIndex = Math.max(highest, lastRow - 1) + 1;
     }
 
-    sheet.appendRow([nextIndex, name, language, portal, timestamp, device]);
+    sheet.appendRow([nextIndex, name, language, portal, timestamp, deviceType, brand, model, osName]);
 
     return ContentService.createTextOutput(
-      JSON.stringify({ ok: true, index: nextIndex, name: name, device: device })
+      JSON.stringify({
+        ok: true,
+        index: nextIndex,
+        name: name,
+        device_type: deviceType,
+        brand: brand,
+        model: model,
+        os: osName,
+      })
     ).setMimeType(ContentService.MimeType.JSON);
   } catch (err) {
     return ContentService.createTextOutput(

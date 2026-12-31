@@ -3,12 +3,17 @@
 from __future__ import annotations
 
 import html
+import uuid
 
 import streamlit as st
 import streamlit.components.v1 as components
 
 from animation import LanguageCode, ShowMode, build_cross_year_html
-from device import DeviceVersion, detect_client_device, format_device_for_log
+from device import (
+    DeviceVersion,
+    detect_client_device_info,
+    format_device_type_for_log,
+)
 from photo_booth import BackgroundMode, build_photo_booth_html, encode_image_data_uri
 from portal import get_gate_content, get_portal_status
 from sheets_logger import log_visitor
@@ -36,12 +41,88 @@ export default function(component) {
 """
 
 
+DEVICE_PROBE_JS = """
+export default function(component) {
+  const { data, setStateValue } = component;
+  if (data && data.done) return;
+  const sid = (data && data.sid) || "default";
+  if (window.__portalDeviceProbeSid === sid) return;
+  window.__portalDeviceProbeSid = sid;
+
+  const collect = async () => {
+    const info = {
+      ua: navigator.userAgent || "",
+      navPlatform: navigator.platform || "",
+      maxTouchPoints: navigator.maxTouchPoints || 0,
+      screenWidth: window.screen ? window.screen.width : 0,
+      screenHeight: window.screen ? window.screen.height : 0,
+      dpr: window.devicePixelRatio || 1,
+      platform: "",
+      platformVersion: "",
+      model: "",
+      architecture: "",
+      mobile: null,
+      gpuRenderer: "",
+    };
+
+    try {
+      if (navigator.userAgentData) {
+        info.mobile = Boolean(navigator.userAgentData.mobile);
+        info.platform = navigator.userAgentData.platform || "";
+        if (typeof navigator.userAgentData.getHighEntropyValues === "function") {
+          const hi = await navigator.userAgentData.getHighEntropyValues([
+            "platform",
+            "platformVersion",
+            "model",
+            "architecture",
+          ]);
+          if (hi) {
+            if (hi.platform) info.platform = hi.platform;
+            if (hi.platformVersion) info.platformVersion = hi.platformVersion;
+            if (hi.model) info.model = hi.model;
+            if (hi.architecture) info.architecture = hi.architecture;
+            if (typeof hi.mobile === "boolean") info.mobile = hi.mobile;
+          }
+        }
+      }
+    } catch (_) {}
+
+    try {
+      const canvas = document.createElement("canvas");
+      const gl = canvas.getContext("webgl") || canvas.getContext("experimental-webgl");
+      if (gl) {
+        const ext = gl.getExtension("WEBGL_debug_renderer_info");
+        if (ext) {
+          info.gpuRenderer = String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || "");
+        } else {
+          info.gpuRenderer = String(gl.getParameter(gl.RENDERER) || "");
+        }
+      }
+    } catch (_) {}
+
+    setStateValue("telemetry", info);
+  };
+
+  collect();
+}
+"""
+
+
 @st.cache_resource
 def get_portal_bridge():
     """Register the bidirectional postMessage listener once per server process."""
     return st.components.v2.component(
         "portal_photo_booth_bridge",
         js=BRIDGE_JS,
+    )
+
+
+@st.cache_resource
+def get_device_probe():
+    """Register the silent browser telemetry probe once per server process."""
+    return st.components.v2.component(
+        "portal_device_telemetry_probe",
+        js=DEVICE_PROBE_JS,
     )
 
 
@@ -93,6 +174,16 @@ footer,
 [data-testid="stAppViewContainer"] > .main,
 section.main {{
   background: transparent !important;
+}}
+
+[class*="st-key-device_probe"] {{
+  position: fixed !important;
+  width: 0 !important;
+  height: 0 !important;
+  overflow: hidden !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  pointer-events: none !important;
 }}
 
 .block-container {{
@@ -502,6 +593,16 @@ footer,
 html, body, .stApp,
 [data-testid="stAppViewContainer"],
 section.main,
+[class*="st-key-device_probe"] {{
+  position: fixed !important;
+  width: 0 !important;
+  height: 0 !important;
+  overflow: hidden !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  pointer-events: none !important;
+}}
+
 .block-container {{
   background: #000000 !important;
   margin: 0 !important;
@@ -610,6 +711,16 @@ section.main {{
   background: transparent !important;
 }}
 
+[class*="st-key-device_probe"] {{
+  position: fixed !important;
+  width: 0 !important;
+  height: 0 !important;
+  overflow: hidden !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  pointer-events: none !important;
+}}
+
 .block-container {{
   max-width: {container_max_w} !important;
   padding: {container_pad} !important;
@@ -698,16 +809,21 @@ st.set_page_config(
     initial_sidebar_state="collapsed",
 )
 
-if "detected_version" not in st.session_state or "detected_device" not in st.session_state:
-    det_ver, det_label = detect_client_device()
-    st.session_state.detected_version = det_ver
-    st.session_state.detected_device = det_label
+if "probe_sid" not in st.session_state:
+    st.session_state.probe_sid = uuid.uuid4().hex
+if "client_telemetry" not in st.session_state:
+    st.session_state.client_telemetry = None
+if "device_info" not in st.session_state:
+    st.session_state.device_info = detect_client_device_info()
+if "manual_version_override" not in st.session_state:
+    qp_ver = str(st.query_params.get("v", "")).strip().lower()
+    st.session_state.manual_version_override = qp_ver in ("phone", "laptop")
 if "device_version" not in st.session_state:
     qp_ver = str(st.query_params.get("v", "")).strip().lower()
     if qp_ver in ("phone", "laptop"):
         st.session_state.device_version = qp_ver
     else:
-        st.session_state.device_version = st.session_state.detected_version
+        st.session_state.device_version = st.session_state.device_info.version
 if "language" not in st.session_state:
     st.session_state.language = None
 if "user_name" not in st.session_state:
@@ -722,9 +838,35 @@ if "start_at_finale" not in st.session_state:
     st.session_state.start_at_finale = False
 
 
+def run_device_probe() -> None:
+    """Silently gather High-Entropy Client Hints, screen size, and GPU info once per session."""
+    if st.session_state.client_telemetry is not None:
+        return
+    probe = get_device_probe()
+    res = probe(
+        key="device_probe",
+        data={"done": False, "sid": st.session_state.probe_sid},
+        on_telemetry_change=lambda: None,
+    )
+    telemetry = None
+    if res is not None:
+        telemetry = (
+            res.get("telemetry")
+            if isinstance(res, dict)
+            else getattr(res, "telemetry", None)
+        )
+    if isinstance(telemetry, dict) and telemetry:
+        st.session_state.client_telemetry = telemetry
+        updated_info = detect_client_device_info(telemetry=telemetry)
+        st.session_state.device_info = updated_info
+        if not st.session_state.manual_version_override:
+            st.session_state.device_version = updated_info.version
+
+
 def set_device_version(version: DeviceVersion) -> None:
     """Switch active UI experience between Phone and Laptop versions."""
     st.session_state.device_version = version
+    st.session_state.manual_version_override = True
 
 
 def render_version_switcher(
@@ -915,18 +1057,18 @@ def render_name_prompt_page(lang: LanguageCode, device_version: DeviceVersion) -
         cleaned = entered_name.strip()
         if cleaned:
             portal_status = get_portal_status(cleaned)
-            device_log_value = format_device_for_log(
-                st.session_state.detected_device,
-                st.session_state.detected_version,
-                device_version,
-            )
+            info = st.session_state.device_info
+            device_type_log = format_device_type_for_log(info, device_version)
             spinner_msg = "正在开启传送门……" if lang == "zh" else "Opening portal..."
             with st.spinner(spinner_msg):
                 log_visitor(
                     name=cleaned,
                     language=lang,
                     portal_status=portal_status,
-                    device=device_log_value,
+                    device_type=device_type_log,
+                    brand=info.brand,
+                    model=info.model,
+                    os_name=info.os_name,
                 )
 
             st.session_state.user_name = cleaned
@@ -1190,6 +1332,9 @@ def render_wishes_show(
     )
     components.html(html_content, height=900, scrolling=False)
 
+
+if st.session_state.language is None or not st.session_state.started:
+    run_device_probe()
 
 active_device_version: DeviceVersion = st.session_state.device_version
 
