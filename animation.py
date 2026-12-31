@@ -2,10 +2,42 @@
 
 from __future__ import annotations
 
+import base64
 import json
+from functools import lru_cache
+from pathlib import Path
 from typing import Literal
 
 from device import DeviceVersion
+
+FONTS_DIR = Path(__file__).resolve().parent / "fonts"
+
+
+@lru_cache(maxsize=1)
+def load_boston_angel_font_face_css() -> str:
+    """Return an embedded @font-face rule if a licensed Boston Angel font is in fonts/."""
+    if not FONTS_DIR.is_dir():
+        return ""
+    mime_and_fmt = {
+        ".woff2": ("font/woff2", "woff2"),
+        ".woff": ("font/woff", "woff"),
+        ".ttf": ("font/ttf", "truetype"),
+        ".otf": ("font/otf", "opentype"),
+    }
+    for path in sorted(FONTS_DIR.iterdir()):
+        if not path.is_file():
+            continue
+        ext = path.suffix.lower()
+        name_l = path.stem.lower().replace("_", "").replace("-", "").replace(" ", "")
+        if ext in mime_and_fmt and ("bostonangel" in name_l or "bostonangle" in name_l):
+            mime, fmt = mime_and_fmt[ext]
+            b64 = base64.b64encode(path.read_bytes()).decode("ascii")
+            return (
+                '@font-face { font-family: "Boston Angel"; '
+                f'src: url("data:{mime};base64,{b64}") format("{fmt}"); '
+                "font-weight: 400 700; font-style: normal; font-display: swap; }"
+            )
+    return ""
 
 LanguageCode = Literal["en", "zh"]
 ShowMode = Literal["newyear", "cny"]
@@ -286,6 +318,22 @@ def build_cross_year_html(
         cta_glow = "rgba(255, 77, 166, 0.68)"
         cta_glow_soft = "rgba(168, 85, 247, 0.48)"
 
+    custom_font_face = load_boston_angel_font_face_css()
+    if lang == "en":
+        note_heading_font = '"Boston Angel", "Playfair Display", Georgia, serif'
+        note_heading_weight = "600"
+        note_salutation_size = "clamp(1.7rem, 3.6vw, 2.3rem)"
+        note_sig_size = "clamp(1.38rem, 2.7vw, 1.72rem)"
+        note_body_font = '"Poppins", "Outfit", sans-serif'
+        note_body_weight = "400"
+    else:
+        note_heading_font = '"Outfit", "Noto Serif SC", "Noto Sans SC", serif'
+        note_heading_weight = "800"
+        note_salutation_size = "clamp(1.45rem, 3.2vw, 1.95rem)"
+        note_sig_size = "clamp(1.18rem, 2.4vw, 1.45rem)"
+        note_body_font = '"Outfit", "Noto Serif SC", "Noto Sans SC", sans-serif'
+        note_body_weight = "400"
+
     return f"""<!DOCTYPE html>
 <html lang="{lang}">
 <head>
@@ -294,8 +342,9 @@ def build_cross_year_html(
   <title>{UI_LABELS_BY_MODE[show_mode][lang]["title"]}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@500;600;700;900&family=Noto+Serif+SC:wght@500;700&family=Outfit:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@500;600;700;900&family=Noto+Serif+SC:wght@500;700&family=Outfit:wght@400;600;700;800;900&family=Playfair+Display:wght@500;600;700&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet" />
   <style>
+    {custom_font_face}
     * {{
       box-sizing: border-box;
       margin: 0;
@@ -399,9 +448,10 @@ def build_cross_year_html(
     }}
 
     .note-salutation {{
-      font-family: "Outfit", "Noto Serif SC", "Noto Sans SC", serif;
-      font-size: clamp(1.45rem, 3.2vw, 1.95rem);
-      font-weight: 800;
+      font-family: {note_heading_font};
+      font-size: {note_salutation_size};
+      font-weight: {note_heading_weight};
+      letter-spacing: {"0.03em" if lang == "en" else "0.01em"};
       color: #ffffff;
       margin-bottom: 18px;
       text-shadow: none;
@@ -409,12 +459,13 @@ def build_cross_year_html(
     }}
 
     .note-body {{
-      font-family: "Outfit", "Noto Serif SC", "Noto Sans SC", sans-serif;
-      font-size: clamp(1.08rem, 2.2vw, 1.3rem);
-      line-height: 1.85;
+      font-family: {note_body_font};
+      font-size: clamp(1.04rem, 2.1vw, 1.24rem);
+      font-weight: {note_body_weight};
+      line-height: 1.88;
       color: rgba(255, 255, 255, 0.92);
       margin-bottom: 26px;
-      letter-spacing: 0.02em;
+      letter-spacing: 0.015em;
       text-shadow: none;
     }}
 
@@ -429,9 +480,9 @@ def build_cross_year_html(
     }}
 
     .note-signature {{
-      font-family: "Outfit", "Noto Serif SC", "Noto Sans SC", serif;
-      font-size: clamp(1.18rem, 2.4vw, 1.45rem);
-      font-weight: 700;
+      font-family: {note_heading_font};
+      font-size: {note_sig_size};
+      font-weight: {note_heading_weight};
       color: {sig_color};
       letter-spacing: 0.04em;
       text-shadow: none;
@@ -445,8 +496,8 @@ def build_cross_year_html(
       border-radius: 999px;
       padding: 9px 20px;
       font-size: 14px;
-      font-weight: 600;
-      font-family: inherit;
+      font-weight: 500;
+      font-family: {note_body_font};
       letter-spacing: 0.03em;
       cursor: pointer;
       transition: background 0.2s ease, border-color 0.2s ease;
@@ -697,11 +748,11 @@ def build_cross_year_html(
       border-radius: 18px;
     }}
     body.device-phone .note-salutation {{
-      font-size: 1.35rem;
+      font-size: {"1.55rem" if lang == "en" else "1.35rem"};
       margin-bottom: 12px;
     }}
     body.device-phone .note-body {{
-      font-size: 1.02rem;
+      font-size: 0.98rem;
       line-height: 1.78;
       margin-bottom: 20px;
     }}
@@ -711,7 +762,7 @@ def build_cross_year_html(
       gap: 12px;
     }}
     body.device-phone .note-signature {{
-      font-size: 1.2rem;
+      font-size: {"1.34rem" if lang == "en" else "1.2rem"};
     }}
     body.device-phone .note-next-btn {{
       width: 100%;

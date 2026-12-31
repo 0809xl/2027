@@ -8,7 +8,12 @@ import uuid
 import streamlit as st
 import streamlit.components.v1 as components
 
-from animation import LanguageCode, ShowMode, build_cross_year_html
+from animation import (
+    LanguageCode,
+    ShowMode,
+    build_cross_year_html,
+    load_boston_angel_font_face_css,
+)
 from device import (
     DeviceVersion,
     detect_client_device_info,
@@ -21,8 +26,9 @@ from sheets_logger import log_visitor
 GOOGLE_FONTS_LINK = (
     '<link rel="preconnect" href="https://fonts.googleapis.com" />'
     '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />'
-    '<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@500;700;900'
-    '&family=Noto+Serif+SC:wght@500;700&family=Outfit:wght@400;600;800;900&display=swap" rel="stylesheet" />'
+    '<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@500;600;700;900'
+    '&family=Noto+Serif+SC:wght@500;700&family=Outfit:wght@400;600;800;900'
+    '&family=Playfair+Display:wght@500;600;700&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet" />'
 )
 
 BRIDGE_JS = """
@@ -145,9 +151,11 @@ def _build_landing_css(device_version: DeviceVersion) -> str:
     input_fs = "16px" if is_phone else "1.15rem"
     gate_w = "100%" if is_phone else "min(620px, 92vw)"
     gate_pad = "24px 20px" if is_phone else "clamp(28px, 4.5vw, 44px) clamp(26px, 5vw, 46px)"
+    custom_font_face = load_boston_angel_font_face_css()
+    font_face_prefix = f"{custom_font_face}\n" if custom_font_face else ""
 
     return f"""<style>
-header[data-testid="stHeader"],
+{font_face_prefix}header[data-testid="stHeader"],
 [data-testid="stToolbar"],
 [data-testid="stDecoration"],
 footer,
@@ -557,6 +565,32 @@ div[data-testid="stFormSubmitButton"] > button:hover {{
 .gate-card.cny-closed .gate-footer {{
   border-top-color: rgba(245, 195, 105, 0.18);
   color: #f8d486;
+}}
+
+/* English messages: Boston Angel / Playfair Display for larger headings & Poppins for body text */
+.stApp [data-testid="stMarkdownContainer"] .gate-card.lang-en .gate-salutation {{
+  font-family: "Boston Angel", "Playfair Display", Georgia, serif !important;
+  font-size: {"1.55rem" if is_phone else "clamp(1.7rem, 3.6vw, 2.25rem)"};
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}}
+
+.stApp [data-testid="stMarkdownContainer"] .gate-card.lang-en .gate-primary {{
+  font-family: "Poppins", "Outfit", sans-serif !important;
+  font-weight: 500;
+}}
+
+.stApp [data-testid="stMarkdownContainer"] .gate-card.lang-en .gate-secondary,
+.stApp [data-testid="stMarkdownContainer"] .gate-card.lang-en .gate-meta {{
+  font-family: "Poppins", "Outfit", sans-serif !important;
+  font-weight: 400;
+}}
+
+.stApp [data-testid="stMarkdownContainer"] .gate-card.lang-en .gate-footer {{
+  font-family: "Boston Angel", "Playfair Display", Georgia, serif !important;
+  font-size: {"1.34rem" if is_phone else "clamp(1.38rem, 2.7vw, 1.7rem)"};
+  font-weight: 600;
+  letter-spacing: 0.04em;
 }}
 </style>"""
 
@@ -1089,6 +1123,8 @@ def render_portal_gate_page(
     content = get_gate_content(gate_status, lang, user_name)
 
     card_cls = "gate-card cny-closed" if content["theme"] == "cny_closed" else "gate-card"
+    if lang == "en":
+        card_cls += " lang-en"
     salutation_html = html.escape(content["salutation"])
     primary_html = html.escape(content["primary"])
     secondary_html = (
