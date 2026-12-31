@@ -1,24 +1,45 @@
-// Optional 2-minute live Google Sheets webhook (no Google Cloud console needed!)
+// Live Google Sheets webhook for 2027 Portal Visitors
 // 1. Open your Google Sheet -> Extensions -> Apps Script.
-// 2. Paste this script, save, then Deploy -> New deployment -> Web app
-//    (Execute as: Me, Who has access: Anyone).
-// 3. Copy the Web app URL into .streamlit/secrets.toml (or Streamlit Cloud Secrets):
-//      gsheet_webhook_url = "https://script.google.com/macros/s/YOUR_ID/exec"
+// 2. Delete everything in Code.gs (including myFunction), paste this ENTIRE file,
+//    and press Ctrl+S / Cmd+S (Save) BEFORE deploying.
+// 3. Click Deploy -> Manage deployments -> Edit (pencil icon) -> Version: "New version" -> Deploy
+//    (or Deploy -> New deployment -> Web app -> Execute as: Me, Who has access: Anyone).
+// 4. Test by opening the /exec URL in your browser: you should see {"ok":true,"status":"ready"}.
+
+var SPREADSHEET_ID = "1VFci47AgPWSmTgzEMDISgFg8VLpE0TahZ6RUs5BRc98";
+
+function getTargetSheet_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet() || SpreadsheetApp.openById(SPREADSHEET_ID);
+  return ss.getSheets()[0];
+}
+
+function doGet() {
+  return ContentService.createTextOutput(
+    JSON.stringify({ ok: true, status: "ready" })
+  ).setMimeType(ContentService.MimeType.JSON);
+}
 
 function doPost(e) {
   var lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
-    var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+    var sheet = getTargetSheet_();
     if (sheet.getLastRow() === 0) {
       sheet.appendRow(["Index", "Name", "Language", "Portal", "Timestamp (UTC+8)"]);
     }
 
-    var body = JSON.parse(e.postData.contents || "{}");
+    var rawBody = (e && e.postData && e.postData.contents) ? e.postData.contents : "{}";
+    var body = JSON.parse(rawBody);
     var name = String(body.name || "").trim();
     var language = String(body.language || "");
     var portal = String(body.portal || "");
     var timestamp = String(body.timestamp || "");
+
+    if (!name) {
+      return ContentService.createTextOutput(
+        JSON.stringify({ ok: false, error: "Empty name" })
+      ).setMimeType(ContentService.MimeType.JSON);
+    }
 
     // Compute next sequential numerical index (1, 2, 3, ...)
     var lastRow = sheet.getLastRow();
@@ -37,6 +58,10 @@ function doPost(e) {
 
     return ContentService.createTextOutput(
       JSON.stringify({ ok: true, index: nextIndex, name: name })
+    ).setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(
+      JSON.stringify({ ok: false, error: String(err) })
     ).setMimeType(ContentService.MimeType.JSON);
   } finally {
     lock.releaseLock();

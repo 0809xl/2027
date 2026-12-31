@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import csv
 import json
+import logging
 import os
 from dataclasses import dataclass
 from pathlib import Path
@@ -22,6 +23,8 @@ from typing import Any
 from urllib import request as urlrequest
 
 from portal import LanguageCode, current_portal_time
+
+logger = logging.getLogger(__name__)
 
 HEADERS = ["Index", "Name", "Language", "Portal", "Timestamp (UTC+8)"]
 LOCAL_CSV_PATH = Path(__file__).resolve().parent / "visitors_log.csv"
@@ -140,34 +143,60 @@ def _append_via_webhook(
     if not webhook_url:
         return None
 
-    payload = json.dumps(
-        {
-            "name": name,
-            "language": language_label,
-            "portal": portal_label,
-            "timestamp": timestamp_str,
-        },
-        ensure_ascii=False,
-    ).encode("utf-8")
+    clean_url = str(webhook_url).strip()
+    payload_dict = {
+        "name": name,
+        "language": language_label,
+        "portal": portal_label,
+        "timestamp": timestamp_str,
+    }
 
     try:
-        req = urlrequest.Request(
-            str(webhook_url),
-            data=payload,
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        with urlrequest.urlopen(req, timeout=6) as resp:
-            raw = resp.read().decode("utf-8", errors="ignore")
-            parsed_index: int | None = None
-            try:
-                body = json.loads(raw)
-                if isinstance(body, dict) and "index" in body:
-                    parsed_index = int(body["index"])
-            except Exception:
-                pass
-            return LogResult(backend="webhook", index=parsed_index, ok=True)
+        try:
+            import requests
+
+            resp = requests.post(
+                clean_url,
+                json=payload_dict,
+                timeout=15,
+                allow_redirects=True,
+            )
+            status_code = resp.status_code
+            raw = resp.text
+        except ImportError:
+            payload_bytes = json.dumps(payload_dict, ensure_ascii=False).encode("utf-8")
+            req = urlrequest.Request(
+                clean_url,
+                data=payload_bytes,
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urlrequest.urlopen(req, timeout=15) as resp:
+                status_code = getattr(resp, "status", 200)
+                raw = resp.read().decode("utf-8", errors="ignore")
+
+        if status_code >= 400:
+            detail = f"HTTP {status_code}: {raw[:200]}"
+            logger.warning("Google Sheets webhook failed: %s", detail)
+            return LogResult(backend="webhook", index=None, ok=False, detail=detail)
+
+        # Apps Script errors still return HTTP 200 HTML; require valid JSON with ok=True
+        try:
+            body = json.loads(raw)
+        except Exception:
+            detail = f"Non-JSON webhook response (check Apps Script deployment): {raw[:200]}"
+            logger.warning("Google Sheets webhook error: %s", detail)
+            return LogResult(backend="webhook", index=None, ok=False, detail=detail)
+
+        if not isinstance(body, dict) or not body.get("ok"):
+            detail = str(body.get("error") if isinstance(body, dict) else body)
+            logger.warning("Google Sheets webhook rejected write: %s", detail)
+            return LogResult(backend="webhook", index=None, ok=False, detail=detail)
+
+        parsed_index = int(body["index"]) if "index" in body else None
+        return LogResult(backend="webhook", index=parsed_index, ok=True)
     except Exception as exc:
+        logger.warning("Google Sheets webhook exception: %s", exc)
         return LogResult(backend="webhook", index=None, ok=False, detail=str(exc))
 
 
