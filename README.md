@@ -12,8 +12,12 @@ A bilingual (**English** / **中文**) Streamlit app that runs two seasonal, tim
   - Returning back to the portal resumes right on the **final slide** instead of restarting from `3 → 2 → 1`.
   - Choose **`With Background`** / **`带背景`** (client-side MediaPipe person segmentation places the fireworks & final portal slide directly **behind the people**) or **`None`** / **`无背景`**.
   - Wraps the photo in a decorative keepsake frame displaying the final slide's wish (`Happy New Year 2027` / `2027 新年快乐` or `Happy CNY 2027` / `2027 新春快乐`) with one-click HD PNG download.
-- **Live Google Sheets Visitor Log (`Index`, `Name`, `Language`, `Portal`, `Timestamp`)**:
-  - Automatically assigns sequential numerical indices (`1, 2, 3, ...`) and appends each visitor's name live to your Google Sheet (falls back to a local gitignored `visitors_log.csv` until configured).
+- **Phone & Laptop Versions (Same App)**:
+  - Automatically detects whether the visitor is on a **Phone** or **Laptop** and switches to the matching layout — and visitors can also toggle manually between **`Laptop · 电脑版`** and **`Phone · 手机版`** anytime (or link directly with `?v=phone` / `?v=laptop`).
+  - **Phone Version**: Portrait-wrapped wishes for bigger readable text, proportional mobile particle heart/lantern, compact icon-only top-right HUD (zero overlap on narrow screens), safe-wrapping glowing Take Photo button, and a single-column vertical Photo Booth.
+  - **Laptop Version**: Widescreen side-by-side startup buttons, full labeled HUD controls, rich full-viewport fireworks, and a 2-column side-by-side Photo Booth.
+- **Live Google Sheets Visitor Log (`Index`, `Name`, `Language`, `Portal`, `Timestamp (UTC+8)`, `Device`)**:
+  - Automatically assigns sequential numerical indices (`1, 2, 3, ...`) and silently logs each visitor's name and detected device type (e.g. `Phone (iPhone)`, `Phone (Android)`, `Laptop (Mac)`, `Laptop (Windows)`) live to your Google Sheet (falls back to a local gitignored `visitors_log.csv` until configured).
 - **Admin Preview Access**:
   - Enter **`admintest`** for immediate access to the **New Year 2027** portal anytime.
   - Enter **`admintestcny`** for immediate access to the **CNY 2027** festive portal anytime.

@@ -8,6 +8,7 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 from animation import LanguageCode, ShowMode, build_cross_year_html
+from device import DeviceVersion, detect_client_device, format_device_for_log
 from photo_booth import BackgroundMode, build_photo_booth_html, encode_image_data_uri
 from portal import get_gate_content, get_portal_status
 from sheets_logger import log_visitor
@@ -44,128 +45,155 @@ def get_portal_bridge():
     )
 
 
-LANDING_CSS = """<style>
+def _build_landing_css(device_version: DeviceVersion) -> str:
+    """Return dark cosmic landing/form/gate CSS tailored for Phone or Laptop."""
+    is_phone = device_version == "phone"
+    container_max_w = "430px" if is_phone else "720px"
+    container_pad = "1.25rem 1rem 1.8rem 1rem" if is_phone else "2rem 1.5rem"
+    hero_mb = "1.35rem" if is_phone else "2.1rem"
+    pill_fs = "0.78rem" if is_phone else "0.9rem"
+    pill_pad = "5px 16px" if is_phone else "7px 22px"
+    pill_mb = "0.9rem" if is_phone else "1.3rem"
+    heart_fs = "2.4rem" if is_phone else "3.1rem"
+    title_fs = "clamp(2.5rem, 12vw, 3.25rem)" if is_phone else "clamp(2.8rem, 7vw, 4.6rem)"
+    sub_fs = "0.88rem" if is_phone else "clamp(0.98rem, 2.4vw, 1.18rem)"
+    sub_ls = "0.1em" if is_phone else "0.14em"
+    lang_min_h = "68px" if is_phone else "82px"
+    lang_fs = "1.38rem" if is_phone else "1.55rem"
+    form_pad = "1.35rem 1.15rem 1.2rem 1.15rem" if is_phone else "1.8rem 1.7rem 1.5rem 1.7rem"
+    input_fs = "16px" if is_phone else "1.15rem"
+    gate_w = "100%" if is_phone else "min(620px, 92vw)"
+    gate_pad = "24px 20px" if is_phone else "clamp(28px, 4.5vw, 44px) clamp(26px, 5vw, 46px)"
+
+    return f"""<style>
 header[data-testid="stHeader"],
 [data-testid="stToolbar"],
 [data-testid="stDecoration"],
 footer,
-#MainMenu {
+#MainMenu {{
   display: none !important;
-}
+}}
 
 .stApp,
-.stApp *:not([data-testid="stIconMaterial"]):not([class*="material-symbols"]) {
+.stApp *:not([data-testid="stIconMaterial"]):not([class*="material-symbols"]):not([translate="no"]) {{
   font-family: "Outfit", "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif !important;
-}
+}}
 
-.stApp {
+.stApp {{
   background:
     radial-gradient(circle at 50% 42%, rgba(255, 58, 152, 0.22) 0%, rgba(138, 43, 226, 0.12) 32%, rgba(0, 0, 0, 1) 70%),
     #000000 !important;
   color: #ffffff !important;
   min-height: 100vh !important;
-  overflow: hidden !important;
-}
+  min-height: 100dvh !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+}}
 
 [data-testid="stAppViewContainer"] > .main,
-section.main {
+section.main {{
   background: transparent !important;
-}
+}}
 
-.block-container {
-  max-width: 720px !important;
+.block-container {{
+  max-width: {container_max_w} !important;
   min-height: 100vh !important;
-  padding: 2rem 1.5rem !important;
+  min-height: 100dvh !important;
+  padding: {container_pad} !important;
   display: flex !important;
   flex-direction: column !important;
   justify-content: center !important;
   align-items: center !important;
-}
+}}
 
-.hero-wrap {
+.hero-wrap {{
   width: 100%;
   text-align: center;
-  margin-bottom: 2.1rem;
+  margin-bottom: {hero_mb};
   position: relative;
   z-index: 2;
-}
+}}
 
-.year-pill {
+.year-pill {{
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
-  padding: 7px 22px;
+  padding: {pill_pad};
   border-radius: 999px;
   border: 1px solid rgba(255, 110, 185, 0.45);
   background: rgba(255, 64, 154, 0.12);
   color: #ffb8df;
-  font-size: 0.9rem;
+  font-size: {pill_fs};
   font-weight: 700;
-  letter-spacing: 0.22em;
-  margin-bottom: 1.3rem;
+  letter-spacing: 0.2em;
+  margin-bottom: {pill_mb};
   box-shadow: 0 0 28px rgba(255, 77, 166, 0.25);
-}
+}}
 
-.heart-emblem {
-  font-size: 3.1rem;
+.heart-emblem {{
+  font-size: {heart_fs};
   line-height: 1;
-  margin-bottom: 0.7rem;
+  margin-bottom: 0.55rem;
   display: inline-block;
   color: #ff4da6;
   text-shadow:
     0 0 18px rgba(255, 77, 166, 0.95),
     0 0 42px rgba(255, 77, 166, 0.55);
   animation: heartBeat 1.8s ease-in-out infinite;
-}
+}}
 
-@keyframes heartBeat {
-  0%, 100% { transform: scale(1); }
-  14% { transform: scale(1.16); }
-  28% { transform: scale(1.02); }
-  42% { transform: scale(1.11); }
-  62% { transform: scale(1); }
-}
+@keyframes heartBeat {{
+  0%, 100% {{ transform: scale(1); }}
+  14% {{ transform: scale(1.16); }}
+  28% {{ transform: scale(1.02); }}
+  42% {{ transform: scale(1.11); }}
+  62% {{ transform: scale(1); }}
+}}
 
-.hero-title {
-  font-size: clamp(2.8rem, 7vw, 4.6rem);
+.hero-title {{
+  font-size: {title_fs};
   font-weight: 900;
   line-height: 1.1;
   letter-spacing: 0.06em;
   text-indent: 0.06em;
   text-align: center;
-  margin: 0 auto 0.75rem auto;
+  margin: 0 auto 0.65rem auto;
   background: linear-gradient(180deg, #ffffff 15%, #ffd6ec 65%, #ff6eb8 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   filter: drop-shadow(0 0 26px rgba(255, 77, 166, 0.42));
-}
+}}
 
-.hero-subtitle {
-  font-size: clamp(0.98rem, 2.4vw, 1.18rem);
+.hero-subtitle {{
+  font-size: {sub_fs};
   font-weight: 500;
   color: rgba(255, 224, 240, 0.84);
-  letter-spacing: 0.14em;
+  letter-spacing: {sub_ls};
   text-align: center;
   margin: 0;
-}
+}}
 
-/* Language buttons */
-div[data-testid="stHorizontalBlock"] {
+/* Prominent Language Choice Buttons */
+.st-key-lang_buttons {{
   width: 100% !important;
   max-width: 540px !important;
   margin: 0 auto !important;
-  gap: 1.25rem !important;
-}
+}}
 
-div[data-testid="stButton"] > button {
+.st-key-lang_buttons div[data-testid="stHorizontalBlock"] {{
   width: 100% !important;
-  min-height: 82px !important;
+  gap: 1.25rem !important;
+}}
+
+.st-key-lang_buttons div[data-testid="stButton"] > button {{
+  width: 100% !important;
+  min-height: {lang_min_h} !important;
   border-radius: 20px !important;
   border: 1.5px solid rgba(255, 118, 190, 0.46) !important;
   background: linear-gradient(145deg, rgba(42, 8, 36, 0.88), rgba(18, 4, 22, 0.94)) !important;
   color: #ffffff !important;
-  font-size: 1.55rem !important;
+  font-size: {lang_fs} !important;
   font-weight: 800 !important;
   letter-spacing: 0.08em !important;
   box-shadow:
@@ -173,16 +201,16 @@ div[data-testid="stButton"] > button {
     0 0 24px rgba(255, 77, 166, 0.16),
     inset 0 1px 0 rgba(255, 210, 236, 0.18) !important;
   transition: all 0.24s cubic-bezier(0.22, 1, 0.36, 1) !important;
-}
+}}
 
-div[data-testid="stButton"] > button p {
+.st-key-lang_buttons div[data-testid="stButton"] > button p {{
   font-family: "Outfit", "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif !important;
-  font-size: 1.55rem !important;
+  font-size: {lang_fs} !important;
   font-weight: 800 !important;
   margin: 0 !important;
-}
+}}
 
-div[data-testid="stButton"] > button:hover {
+.st-key-lang_buttons div[data-testid="stButton"] > button:hover {{
   border-color: #ff5cae !important;
   background: linear-gradient(145deg, rgba(255, 58, 152, 0.34), rgba(132, 22, 110, 0.52)) !important;
   box-shadow:
@@ -190,169 +218,84 @@ div[data-testid="stButton"] > button:hover {
     0 0 36px rgba(255, 77, 166, 0.42),
     inset 0 1px 0 rgba(255, 230, 245, 0.35) !important;
   transform: translateY(-3px) scale(1.02) !important;
-}
+}}
 
-div[data-testid="stButton"] > button:active {
+.st-key-lang_buttons div[data-testid="stButton"] > button:active {{
   transform: translateY(0) scale(0.99) !important;
-}
+}}
 
-/* Name input form styling */
-div[data-testid="stForm"] {
-  width: 100% !important;
-  max-width: 460px !important;
-  margin: 0 auto !important;
-  border: 1.5px solid rgba(255, 118, 190, 0.34) !important;
-  border-radius: 24px !important;
-  padding: 1.8rem 1.7rem 1.5rem 1.7rem !important;
-  background: linear-gradient(155deg, rgba(28, 6, 32, 0.84), rgba(12, 3, 18, 0.92)) !important;
-  box-shadow:
-    0 16px 48px rgba(0, 0, 0, 0.65),
-    0 0 34px rgba(255, 77, 166, 0.16) !important;
-}
-
-div[data-testid="stTextInput"] label {
-  color: rgba(255, 220, 240, 0.92) !important;
-  font-size: 1rem !important;
-  font-weight: 600 !important;
-  margin-bottom: 0.4rem !important;
-}
-
-div[data-testid="stTextInput"] input {
-  background: rgba(12, 3, 18, 0.92) !important;
-  color: #ffffff !important;
-  border: 1.5px solid rgba(255, 128, 198, 0.44) !important;
-  border-radius: 14px !important;
-  padding: 0.8rem 1rem !important;
-  font-size: 1.15rem !important;
-  font-weight: 600 !important;
-}
-
-div[data-testid="stTextInput"] input:focus {
-  border-color: #ff5cae !important;
-  box-shadow: 0 0 0 3px rgba(255, 77, 166, 0.24) !important;
-}
-
-div[data-testid="stFormSubmitButton"] > button {
-  width: 100% !important;
-  min-height: 54px !important;
-  margin-top: 0.6rem !important;
-  border-radius: 15px !important;
-  border: 1.5px solid rgba(255, 118, 190, 0.65) !important;
-  background: linear-gradient(135deg, rgba(255, 58, 152, 0.44), rgba(155, 77, 255, 0.44)) !important;
-  color: #ffffff !important;
-  font-size: 1.12rem !important;
-  font-weight: 800 !important;
-  letter-spacing: 0.06em !important;
-  box-shadow: 0 8px 28px rgba(255, 64, 154, 0.28) !important;
-  transition: all 0.22s ease !important;
-}
-
-div[data-testid="stFormSubmitButton"] > button p {
-  font-family: "Outfit", "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif !important;
-  font-size: 1.12rem !important;
-  font-weight: 800 !important;
-  margin: 0 !important;
-}
-
-div[data-testid="stFormSubmitButton"] > button:hover {
-  border-color: #ff77c4 !important;
-  background: linear-gradient(135deg, rgba(255, 58, 152, 0.65), rgba(168, 85, 247, 0.62)) !important;
-  box-shadow: 0 12px 34px rgba(255, 64, 154, 0.44) !important;
-  transform: translateY(-2px) !important;
-}
-
-.name-error {
-  margin-top: 0.7rem;
+/* Sleek Phone / Laptop Version Switcher Pills */
+.version-switcher-caption {{
+  margin-top: 1.35rem;
+  margin-bottom: 0.45rem;
   text-align: center;
-  font-size: 0.9rem;
-  color: #ff99cc;
-}
-
-.prompt-caption {
-  margin-top: 1.9rem;
-  text-align: center;
-  font-size: 0.9rem;
-  letter-spacing: 0.12em;
-  color: rgba(255, 198, 228, 0.58);
-}
-
-/* Clean, glow-free gated notice card (Before Opening & CNY Closed) */
-.gate-card {
-  width: min(620px, 92vw);
-  margin: 0 auto 1.4rem auto;
-  padding: clamp(28px, 4.5vw, 44px) clamp(26px, 5vw, 46px);
-  border-radius: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(12, 8, 16, 0.94);
-  box-shadow: none;
-  color: #ffffff;
-  text-align: left;
-}
-
-.gate-card.cny-closed {
-  background: rgba(24, 8, 10, 0.95);
-  border: 1px solid rgba(245, 195, 105, 0.24);
-}
-
-.gate-salutation {
-  font-family: "Outfit", "Noto Serif SC", "Noto Sans SC", serif !important;
-  font-size: clamp(1.45rem, 3.2vw, 1.95rem);
-  font-weight: 800;
-  color: #ffffff;
-  margin-bottom: 16px;
-  word-break: break-word;
-}
-
-.gate-primary {
-  font-family: "Outfit", "Noto Serif SC", "Noto Sans SC", sans-serif !important;
-  font-size: clamp(1.12rem, 2.3vw, 1.35rem);
+  font-size: 0.78rem;
   font-weight: 600;
-  line-height: 1.75;
-  color: rgba(255, 255, 255, 0.95);
-  margin-bottom: 14px;
-}
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(255, 206, 232, 0.6);
+}}
 
-.gate-secondary {
-  font-family: "Outfit", "Noto Serif SC", "Noto Sans SC", sans-serif !important;
-  font-size: clamp(1.02rem, 2.1vw, 1.2rem);
-  line-height: 1.8;
-  color: rgba(255, 232, 196, 0.92);
-  margin-bottom: 18px;
-}
-
-.gate-meta {
-  font-size: 0.9rem;
-  letter-spacing: 0.06em;
-  color: rgba(255, 255, 255, 0.56);
-  margin-bottom: 20px;
-}
-
-.gate-card.cny-closed .gate-meta {
-  color: rgba(245, 200, 120, 0.78);
-}
-
-.gate-footer {
-  padding-top: 14px;
-  border-top: 1px solid rgba(255, 255, 255, 0.12);
-  font-family: "Outfit", "Noto Serif SC", "Noto Sans SC", serif !important;
-  font-size: clamp(1.12rem, 2.3vw, 1.35rem);
-  font-weight: 700;
-  color: rgba(255, 255, 255, 0.92);
-}
-
-.gate-card.cny-closed .gate-footer {
-  border-top-color: rgba(245, 195, 105, 0.18);
-  color: #f8d486;
-}
-</style>"""
-
-COMPACT_ACTION_BUTTON_CSS = """<style>
-div[data-testid="stButton"] {
+[class*="st-key-version_switcher_"] {{
+  width: 100% !important;
   display: flex !important;
   justify-content: center !important;
-}
-div[data-testid="stButton"] > button {
+}}
+
+[class*="st-key-version_switcher_"] div[data-testid="stButton"] > button {{
   width: auto !important;
+  min-height: 36px !important;
+  padding: {"5px 14px" if is_phone else "6px 18px"} !important;
+  border-radius: 999px !important;
+  font-size: {"0.82rem" if is_phone else "0.86rem"} !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.03em !important;
+  white-space: nowrap !important;
+  transition: all 0.2s ease !important;
+}}
+
+[class*="st-key-version_switcher_"] div[data-testid="stButton"] > button p {{
+  font-size: {"0.82rem" if is_phone else "0.86rem"} !important;
+  font-weight: 600 !important;
+  margin: 0 !important;
+}}
+
+[class*="st-key-version_switcher_"] div[data-testid="stButton"] > button[kind="secondary"] {{
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+  background: rgba(18, 8, 22, 0.72) !important;
+  color: rgba(255, 224, 240, 0.74) !important;
+  box-shadow: none !important;
+}}
+
+[class*="st-key-version_switcher_"] div[data-testid="stButton"] > button[kind="secondary"]:hover {{
+  border-color: rgba(255, 133, 192, 0.55) !important;
+  color: #ffffff !important;
+  background: rgba(255, 64, 154, 0.18) !important;
+}}
+
+[class*="st-key-version_switcher_"] div[data-testid="stButton"] > button[kind="primary"] {{
+  border: 1.5px solid #ff7bc2 !important;
+  background: linear-gradient(135deg, rgba(255, 58, 152, 0.42), rgba(147, 51, 234, 0.42)) !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 18px rgba(255, 77, 166, 0.34) !important;
+}}
+
+/* Compact back / refresh actions */
+[class*="st-key-compact_action_"] {{
+  width: 100% !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+}}
+
+[class*="st-key-compact_action_"] div[data-testid="stButton"] {{
+  display: flex !important;
+  justify-content: center !important;
+  width: {"100%" if is_phone else "auto"} !important;
+}}
+
+[class*="st-key-compact_action_"] div[data-testid="stButton"] > button {{
+  width: {"100%" if is_phone else "auto"} !important;
   min-height: 40px !important;
   padding: 6px 22px !important;
   border-radius: 999px !important;
@@ -361,23 +304,175 @@ div[data-testid="stButton"] > button {
   margin-top: 0.45rem !important;
   border: 1px solid rgba(255, 255, 255, 0.2) !important;
   background: rgba(18, 12, 22, 0.8) !important;
+  color: #ffffff !important;
   box-shadow: none !important;
-}
-div[data-testid="stButton"] > button p {
+}}
+
+[class*="st-key-compact_action_"] div[data-testid="stButton"] > button p {{
   font-size: 0.92rem !important;
   font-weight: 600 !important;
-}
-div[data-testid="stButton"] > button:hover {
+  margin: 0 !important;
+}}
+
+[class*="st-key-compact_action_"] div[data-testid="stButton"] > button:hover {{
   border-color: rgba(255, 255, 255, 0.45) !important;
   background: rgba(255, 255, 255, 0.14) !important;
-  box-shadow: none !important;
-  transform: none !important;
-}
+}}
+
+/* Name input form styling */
+div[data-testid="stForm"] {{
+  width: 100% !important;
+  max-width: 460px !important;
+  margin: 0 auto !important;
+  border: 1.5px solid rgba(255, 118, 190, 0.34) !important;
+  border-radius: 22px !important;
+  padding: {form_pad} !important;
+  background: linear-gradient(155deg, rgba(28, 6, 32, 0.84), rgba(12, 3, 18, 0.92)) !important;
+  box-shadow:
+    0 16px 48px rgba(0, 0, 0, 0.65),
+    0 0 34px rgba(255, 77, 166, 0.16) !important;
+}}
+
+div[data-testid="stTextInput"] label {{
+  color: rgba(255, 220, 240, 0.92) !important;
+  font-size: 1rem !important;
+  font-weight: 600 !important;
+  margin-bottom: 0.4rem !important;
+}}
+
+div[data-testid="stTextInput"] input {{
+  background: rgba(12, 3, 18, 0.92) !important;
+  color: #ffffff !important;
+  border: 1.5px solid rgba(255, 128, 198, 0.44) !important;
+  border-radius: 14px !important;
+  padding: 0.8rem 1rem !important;
+  font-size: {input_fs} !important;
+  font-weight: 600 !important;
+}}
+
+div[data-testid="stTextInput"] input:focus {{
+  border-color: #ff5cae !important;
+  box-shadow: 0 0 0 3px rgba(255, 77, 166, 0.24) !important;
+}}
+
+div[data-testid="stFormSubmitButton"] > button {{
+  width: 100% !important;
+  min-height: 52px !important;
+  margin-top: 0.6rem !important;
+  border-radius: 15px !important;
+  border: 1.5px solid rgba(255, 118, 190, 0.65) !important;
+  background: linear-gradient(135deg, rgba(255, 58, 152, 0.44), rgba(155, 77, 255, 0.44)) !important;
+  color: #ffffff !important;
+  font-size: 1.08rem !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.05em !important;
+  box-shadow: 0 8px 28px rgba(255, 64, 154, 0.28) !important;
+  transition: all 0.22s ease !important;
+}}
+
+div[data-testid="stFormSubmitButton"] > button p {{
+  font-family: "Outfit", "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif !important;
+  font-size: 1.08rem !important;
+  font-weight: 800 !important;
+  margin: 0 !important;
+}}
+
+div[data-testid="stFormSubmitButton"] > button:hover {{
+  border-color: #ff77c4 !important;
+  background: linear-gradient(135deg, rgba(255, 58, 152, 0.65), rgba(168, 85, 247, 0.62)) !important;
+  box-shadow: 0 12px 34px rgba(255, 64, 154, 0.44) !important;
+  transform: translateY(-2px) !important;
+}}
+
+.name-error {{
+  margin-top: 0.7rem;
+  text-align: center;
+  font-size: 0.9rem;
+  color: #ff99cc;
+}}
+
+.prompt-caption {{
+  margin-top: 1.15rem;
+  text-align: center;
+  font-size: {"0.82rem" if is_phone else "0.9rem"};
+  letter-spacing: {"0.06em" if is_phone else "0.12em"};
+  color: rgba(255, 198, 228, 0.56);
+}}
+
+/* Clean, glow-free gated notice card (Before Opening & CNY Closed) */
+.gate-card {{
+  width: {gate_w};
+  margin: 0 auto 1.2rem auto;
+  padding: {gate_pad};
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(12, 8, 16, 0.94);
+  box-shadow: none;
+  color: #ffffff;
+  text-align: left;
+}}
+
+.gate-card.cny-closed {{
+  background: rgba(24, 8, 10, 0.95);
+  border: 1px solid rgba(245, 195, 105, 0.24);
+}}
+
+.gate-salutation {{
+  font-family: "Outfit", "Noto Serif SC", "Noto Sans SC", serif !important;
+  font-size: {"1.35rem" if is_phone else "clamp(1.45rem, 3.2vw, 1.95rem)"};
+  font-weight: 800;
+  color: #ffffff;
+  margin-bottom: 14px;
+  word-break: break-word;
+}}
+
+.gate-primary {{
+  font-family: "Outfit", "Noto Serif SC", "Noto Sans SC", sans-serif !important;
+  font-size: {"1.05rem" if is_phone else "clamp(1.12rem, 2.3vw, 1.35rem)"};
+  font-weight: 600;
+  line-height: 1.72;
+  color: rgba(255, 255, 255, 0.95);
+  margin-bottom: 12px;
+}}
+
+.gate-secondary {{
+  font-family: "Outfit", "Noto Serif SC", "Noto Sans SC", sans-serif !important;
+  font-size: {"0.98rem" if is_phone else "clamp(1.02rem, 2.1vw, 1.2rem)"};
+  line-height: 1.78;
+  color: rgba(255, 232, 196, 0.92);
+  margin-bottom: 16px;
+}}
+
+.gate-meta {{
+  font-size: 0.88rem;
+  letter-spacing: 0.05em;
+  color: rgba(255, 255, 255, 0.56);
+  margin-bottom: 18px;
+}}
+
+.gate-card.cny-closed .gate-meta {{
+  color: rgba(245, 200, 120, 0.78);
+}}
+
+.gate-footer {{
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  font-family: "Outfit", "Noto Serif SC", "Noto Sans SC", serif !important;
+  font-size: {"1.12rem" if is_phone else "clamp(1.12rem, 2.3vw, 1.35rem)"};
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.92);
+}}
+
+.gate-card.cny-closed .gate-footer {{
+  border-top-color: rgba(245, 195, 105, 0.18);
+  color: #f8d486;
+}}
 </style>"""
 
 
-def _build_show_css(mode: ShowMode) -> str:
+def _build_show_css(mode: ShowMode, device_version: DeviceVersion) -> str:
     """Return full-screen show CSS with a clean top-left language switch button."""
+    is_phone = device_version == "phone"
     if mode == "cny":
         btn_border = "rgba(255, 209, 102, 0.36)"
         hover_border = "rgba(255, 209, 102, 0.85)"
@@ -388,6 +483,12 @@ def _build_show_css(mode: ShowMode) -> str:
         hover_border = "rgba(255, 105, 180, 0.85)"
         hover_bg = "rgba(255, 64, 154, 0.28)"
         hover_shadow = "0 0 18px rgba(255, 77, 166, 0.4)"
+
+    btn_top = "12px" if is_phone else "16px"
+    btn_left = "12px" if is_phone else "16px"
+    btn_pad = "5px 12px" if is_phone else "6px 14px"
+    btn_min_h = "34px" if is_phone else "36px"
+    btn_fs = "12px" if is_phone else "13px"
 
     return f"""<style>
 header[data-testid="stHeader"],
@@ -427,8 +528,8 @@ iframe[title="streamlit_app"],
 
 div[data-testid="stButton"] {{
   position: fixed !important;
-  top: 16px !important;
-  left: 16px !important;
+  top: {btn_top} !important;
+  left: {btn_left} !important;
   z-index: 100 !important;
   width: auto !important;
 }}
@@ -440,18 +541,18 @@ div[data-testid="stButton"] > button {{
   color: rgba(255, 240, 248, 0.94) !important;
   backdrop-filter: blur(10px) !important;
   -webkit-backdrop-filter: blur(10px) !important;
-  padding: 6px 14px !important;
-  min-height: 36px !important;
+  padding: {btn_pad} !important;
+  min-height: {btn_min_h} !important;
   white-space: nowrap !important;
   font-family: "Outfit", "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif !important;
-  font-size: 13px !important;
+  font-size: {btn_fs} !important;
   font-weight: 600 !important;
   transition: all 0.2s ease !important;
 }}
 
 div[data-testid="stButton"] > button p {{
   font-family: "Outfit", "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif !important;
-  font-size: 13px !important;
+  font-size: {btn_fs} !important;
   font-weight: 600 !important;
   margin: 0 !important;
 }}
@@ -465,16 +566,24 @@ div[data-testid="stButton"] > button:hover {{
 </style>"""
 
 
-def _build_photo_booth_css(mode: ShowMode) -> str:
-    """Return dark festive styling for the Photo Booth page."""
+def _build_photo_booth_css(mode: ShowMode, device_version: DeviceVersion) -> str:
+    """Return dark festive styling for the Photo Booth page (Phone or Laptop layout)."""
+    is_phone = device_version == "phone"
     if mode == "cny":
         bg = "radial-gradient(circle at 50% 15%, rgba(185, 28, 28, 0.22) 0%, rgba(18, 3, 5, 1) 58%, #040001 100%)"
         accent = "#ffd166"
         border = "rgba(255, 209, 102, 0.34)"
+        active_bg = "linear-gradient(135deg, rgba(220, 38, 38, 0.45), rgba(217, 119, 6, 0.45))"
     else:
         bg = "radial-gradient(circle at 50% 15%, rgba(255, 58, 152, 0.18) 0%, rgba(10, 3, 14, 1) 58%, #000000 100%)"
         accent = "#ff85c0"
         border = "rgba(255, 133, 192, 0.34)"
+        active_bg = "linear-gradient(135deg, rgba(255, 58, 152, 0.42), rgba(147, 51, 234, 0.42))"
+
+    container_max_w = "440px" if is_phone else "1080px"
+    container_pad = "0.9rem 0.95rem 2.2rem 0.95rem" if is_phone else "1.4rem 1.8rem 2.2rem 1.8rem"
+    title_fs = "1.48rem" if is_phone else "clamp(1.7rem, 3.2vw, 2.3rem)"
+    sub_fs = "0.88rem" if is_phone else "0.98rem"
 
     return f"""<style>
 header[data-testid="stHeader"],
@@ -486,7 +595,7 @@ footer,
 }}
 
 .stApp,
-.stApp *:not([data-testid="stIconMaterial"]):not([class*="material-symbols"]) {{
+.stApp *:not([data-testid="stIconMaterial"]):not([class*="material-symbols"]):not([translate="no"]) {{
   font-family: "Outfit", "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif !important;
 }}
 
@@ -502,16 +611,16 @@ section.main {{
 }}
 
 .block-container {{
-  max-width: 1080px !important;
-  padding: 1.4rem 1.8rem 2.2rem 1.8rem !important;
+  max-width: {container_max_w} !important;
+  padding: {container_pad} !important;
 }}
 
 .booth-header {{
-  margin-bottom: 1.1rem;
+  margin-bottom: {"0.85rem" if is_phone else "1.1rem"};
 }}
 
 .booth-title {{
-  font-size: clamp(1.7rem, 3.2vw, 2.3rem);
+  font-size: {title_fs};
   font-weight: 900;
   color: #ffffff;
   letter-spacing: 0.03em;
@@ -519,7 +628,7 @@ section.main {{
 }}
 
 .booth-subtitle {{
-  font-size: 0.98rem;
+  font-size: {sub_fs};
   color: rgba(255, 236, 244, 0.72);
   margin: 0;
 }}
@@ -539,23 +648,33 @@ div[data-testid="stRadio"] > div {{
   padding: 0.65rem 1rem;
 }}
 
+.st-key-booth_topbar [class*="st-key-version_switcher_"] {{
+  width: auto !important;
+}}
+
 div[data-testid="stButton"] > button {{
   border-radius: 999px !important;
   border: 1px solid {border} !important;
   background: rgba(18, 10, 22, 0.8) !important;
   color: #ffffff !important;
-  padding: 6px 18px !important;
-  min-height: 38px !important;
-  font-size: 0.9rem !important;
+  padding: {"5px 13px" if is_phone else "6px 18px"} !important;
+  min-height: {"36px" if is_phone else "38px"} !important;
+  font-size: {"0.84rem" if is_phone else "0.9rem"} !important;
   font-weight: 600 !important;
+  white-space: nowrap !important;
   box-shadow: none !important;
 }}
 
 div[data-testid="stButton"] > button p {{
   font-family: "Outfit", "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif !important;
-  font-size: 0.9rem !important;
+  font-size: {"0.84rem" if is_phone else "0.9rem"} !important;
   font-weight: 600 !important;
   margin: 0 !important;
+}}
+
+div[data-testid="stButton"] > button[kind="primary"] {{
+  border-color: {accent} !important;
+  background: {active_bg} !important;
 }}
 
 div[data-testid="stButton"] > button:hover {{
@@ -579,6 +698,16 @@ st.set_page_config(
     initial_sidebar_state="collapsed",
 )
 
+if "detected_version" not in st.session_state or "detected_device" not in st.session_state:
+    det_ver, det_label = detect_client_device()
+    st.session_state.detected_version = det_ver
+    st.session_state.detected_device = det_label
+if "device_version" not in st.session_state:
+    qp_ver = str(st.query_params.get("v", "")).strip().lower()
+    if qp_ver in ("phone", "laptop"):
+        st.session_state.device_version = qp_ver
+    else:
+        st.session_state.device_version = st.session_state.detected_version
 if "language" not in st.session_state:
     st.session_state.language = None
 if "user_name" not in st.session_state:
@@ -591,6 +720,59 @@ if "photo_booth" not in st.session_state:
     st.session_state.photo_booth = False
 if "start_at_finale" not in st.session_state:
     st.session_state.start_at_finale = False
+
+
+def set_device_version(version: DeviceVersion) -> None:
+    """Switch active UI experience between Phone and Laptop versions."""
+    st.session_state.device_version = version
+
+
+def render_version_switcher(
+    key_prefix: str,
+    lang: LanguageCode | None = None,
+    show_caption: bool = False,
+) -> None:
+    """Render a compact Phone / Laptop version toggle bar."""
+    current: DeviceVersion = st.session_state.device_version
+    if show_caption:
+        caption = (
+            "DISPLAY VERSION · 切换设备版本"
+            if lang is None
+            else ("切换设备版本" if lang == "zh" else "DISPLAY VERSION")
+        )
+        st.markdown(f'<div class="version-switcher-caption">{caption}</div>', unsafe_allow_html=True)
+
+    if lang is None:
+        laptop_label = "Laptop · 电脑版"
+        phone_label = "Phone · 手机版"
+    elif lang == "zh":
+        laptop_label = "电脑版"
+        phone_label = "手机版"
+    else:
+        laptop_label = "Laptop"
+        phone_label = "Phone"
+
+    with st.container(
+        key=f"version_switcher_{key_prefix}",
+        horizontal=True,
+        horizontal_alignment="center",
+        wrap=False,
+        gap="small",
+    ):
+        st.button(
+            laptop_label,
+            key=f"ver_laptop_{key_prefix}",
+            type="primary" if current == "laptop" else "secondary",
+            on_click=set_device_version,
+            args=("laptop",),
+        )
+        st.button(
+            phone_label,
+            key=f"ver_phone_{key_prefix}",
+            type="primary" if current == "phone" else "secondary",
+            on_click=set_device_version,
+            args=("phone",),
+        )
 
 
 def select_language(lang: LanguageCode) -> None:
@@ -630,10 +812,10 @@ def close_photo_booth() -> None:
     st.session_state.start_at_finale = True
 
 
-def render_startup_page() -> None:
-    """Render the dark cosmic startup screen with English and 中文 options."""
+def render_startup_page(device_version: DeviceVersion) -> None:
+    """Render the dark cosmic startup screen with English/中文 and Phone/Laptop versions."""
     st.markdown(GOOGLE_FONTS_LINK, unsafe_allow_html=True)
-    st.markdown(LANDING_CSS, unsafe_allow_html=True)
+    st.markdown(_build_landing_css(device_version), unsafe_allow_html=True)
 
     st.markdown(
         """<div class="hero-wrap">
@@ -645,23 +827,42 @@ def render_startup_page() -> None:
         unsafe_allow_html=True,
     )
 
-    col_en, col_zh = st.columns(2, gap="large")
-    with col_en:
-        st.button(
-            "English",
-            key="choose_en",
-            use_container_width=True,
-            on_click=select_language,
-            args=("en",),
-        )
-    with col_zh:
-        st.button(
-            "中文",
-            key="choose_zh",
-            use_container_width=True,
-            on_click=select_language,
-            args=("zh",),
-        )
+    with st.container(key="lang_buttons"):
+        if device_version == "phone":
+            st.button(
+                "English",
+                key="choose_en",
+                use_container_width=True,
+                on_click=select_language,
+                args=("en",),
+            )
+            st.button(
+                "中文",
+                key="choose_zh",
+                use_container_width=True,
+                on_click=select_language,
+                args=("zh",),
+            )
+        else:
+            col_en, col_zh = st.columns(2, gap="large")
+            with col_en:
+                st.button(
+                    "English",
+                    key="choose_en",
+                    use_container_width=True,
+                    on_click=select_language,
+                    args=("en",),
+                )
+            with col_zh:
+                st.button(
+                    "中文",
+                    key="choose_zh",
+                    use_container_width=True,
+                    on_click=select_language,
+                    args=("zh",),
+                )
+
+    render_version_switcher("startup", lang=None, show_caption=True)
 
     st.markdown(
         '<p class="prompt-caption">Choose a language to begin &nbsp;·&nbsp; 请选择语言开启跨年祝福</p>',
@@ -669,10 +870,10 @@ def render_startup_page() -> None:
     )
 
 
-def render_name_prompt_page(lang: LanguageCode) -> None:
-    """Ask the user for their name, log to Google Sheets, and launch portal."""
+def render_name_prompt_page(lang: LanguageCode, device_version: DeviceVersion) -> None:
+    """Ask the user for their name, log name + device silently to Google Sheets, and launch portal."""
     st.markdown(GOOGLE_FONTS_LINK, unsafe_allow_html=True)
-    st.markdown(LANDING_CSS, unsafe_allow_html=True)
+    st.markdown(_build_landing_css(device_version), unsafe_allow_html=True)
 
     if lang == "zh":
         heading = "2027"
@@ -714,12 +915,18 @@ def render_name_prompt_page(lang: LanguageCode) -> None:
         cleaned = entered_name.strip()
         if cleaned:
             portal_status = get_portal_status(cleaned)
+            device_log_value = format_device_for_log(
+                st.session_state.detected_device,
+                st.session_state.detected_version,
+                device_version,
+            )
             spinner_msg = "正在开启传送门……" if lang == "zh" else "Opening portal..."
             with st.spinner(spinner_msg):
                 log_visitor(
                     name=cleaned,
                     language=lang,
                     portal_status=portal_status,
+                    device=device_log_value,
                 )
 
             st.session_state.user_name = cleaned
@@ -734,21 +941,26 @@ def render_name_prompt_page(lang: LanguageCode) -> None:
     if st.session_state.name_missing:
         st.markdown(f'<p class="name-error">{missing_msg}</p>', unsafe_allow_html=True)
 
-    st.markdown(COMPACT_ACTION_BUTTON_CSS, unsafe_allow_html=True)
-    _, mid_col, _ = st.columns([1, 1, 1])
-    with mid_col:
-        st.button(back_text, key="back_from_name", on_click=reset_to_startup)
+    render_version_switcher("name", lang=lang, show_caption=False)
+
+    with st.container(key="compact_action_name"):
+        st.button(
+            back_text,
+            key="back_from_name",
+            use_container_width=(device_version == "phone"),
+            on_click=reset_to_startup,
+        )
 
 
 def render_portal_gate_page(
     status: str,
     lang: LanguageCode,
     user_name: str,
+    device_version: DeviceVersion,
 ) -> None:
     """Render the before-opening or CNY-temporarily-unavailable notice screen."""
     st.markdown(GOOGLE_FONTS_LINK, unsafe_allow_html=True)
-    st.markdown(LANDING_CSS, unsafe_allow_html=True)
-    st.markdown(COMPACT_ACTION_BUTTON_CSS, unsafe_allow_html=True)
+    st.markdown(_build_landing_css(device_version), unsafe_allow_html=True)
 
     gate_status = "cny_unavailable" if status == "cny_unavailable" else "before_open"
     content = get_gate_content(gate_status, lang, user_name)
@@ -782,27 +994,46 @@ def render_portal_gate_page(
 
     st.markdown("\n".join(card_parts), unsafe_allow_html=True)
 
-    if content["refresh_label"]:
-        col_left, col_right = st.columns(2, gap="medium")
-        with col_left:
-            st.button(content["back_label"], key="gate_back", on_click=back_to_name_prompt)
-        with col_right:
-            if st.button(content["refresh_label"], key="gate_refresh"):
-                st.rerun()
-    else:
-        _, mid_col, _ = st.columns([1, 2, 1])
-        with mid_col:
-            st.button(content["back_label"], key="gate_back_closed", on_click=back_to_name_prompt)
+    with st.container(key="compact_action_gate"):
+        if content["refresh_label"]:
+            if device_version == "phone":
+                if st.button(
+                    content["refresh_label"],
+                    key="gate_refresh",
+                    use_container_width=True,
+                ):
+                    st.rerun()
+                st.button(
+                    content["back_label"],
+                    key="gate_back",
+                    use_container_width=True,
+                    on_click=back_to_name_prompt,
+                )
+            else:
+                col_left, col_right = st.columns(2, gap="medium")
+                with col_left:
+                    st.button(content["back_label"], key="gate_back", on_click=back_to_name_prompt)
+                with col_right:
+                    if st.button(content["refresh_label"], key="gate_refresh"):
+                        st.rerun()
+        else:
+            st.button(
+                content["back_label"],
+                key="gate_back_closed",
+                use_container_width=(device_version == "phone"),
+                on_click=back_to_name_prompt,
+            )
 
 
 def render_photo_booth_page(
     lang: LanguageCode,
     user_name: str,
     mode: ShowMode,
+    device_version: DeviceVersion,
 ) -> None:
-    """Render the festive Photo Booth for snapping/uploading a framed photo with loved ones."""
+    """Render the festive Photo Booth for Phone (vertical) or Laptop (side-by-side)."""
     st.markdown(GOOGLE_FONTS_LINK, unsafe_allow_html=True)
-    st.markdown(_build_photo_booth_css(mode), unsafe_allow_html=True)
+    st.markdown(_build_photo_booth_css(mode, device_version), unsafe_allow_html=True)
 
     if lang == "zh":
         title = "2027 新春合照馆" if mode == "cny" else "2027 跨年合照馆"
@@ -811,7 +1042,7 @@ def render_photo_booth_page(
             if mode == "cny"
             else "与挚爱亲友拍下跨年纪念照，烟花背景滤镜将呈现在人物后方"
         )
-        back_portal_label = "← 返回终场画面"
+        back_portal_label = "← 返回终场" if device_version == "phone" else "← 返回终场画面"
         bg_heading = "1. 选择人物后方背景滤镜"
         bg_options = ["带背景", "无背景"]
         capture_heading = "2. 拍摄或上传合照"
@@ -827,7 +1058,7 @@ def render_photo_booth_page(
             if mode == "cny"
             else "Snap a New Year photo with friends and family — fireworks & portal deco appear right behind you"
         )
-        back_portal_label = "← Back to Portal"
+        back_portal_label = "← Portal" if device_version == "phone" else "← Back to Portal"
         bg_heading = "1. Choose Background Filter"
         bg_options = ["With Background", "None"]
         capture_heading = "2. Take or Upload Your Photo"
@@ -837,9 +1068,15 @@ def render_photo_booth_page(
         upload_label = "Choose a photo with friends and family (JPG / PNG / WebP)"
         preview_heading = "Live Framed Photo Preview"
 
-    top_left, _ = st.columns([1, 4])
-    with top_left:
+    with st.container(
+        key="booth_topbar",
+        horizontal=True,
+        horizontal_alignment="distribute",
+        vertical_alignment="center",
+        gap="small",
+    ):
         st.button(back_portal_label, key="booth_back_to_portal", on_click=close_photo_booth)
+        render_version_switcher("booth", lang=lang, show_caption=False)
 
     st.markdown(
         f"""<div class="booth-header">
@@ -849,9 +1086,7 @@ def render_photo_booth_page(
         unsafe_allow_html=True,
     )
 
-    left_col, right_col = st.columns([1.05, 1.0], gap="large")
-
-    with left_col:
+    def _render_controls() -> tuple[BackgroundMode, str]:
         st.markdown(
             f'<div class="booth-section-label">{html.escape(bg_heading)}</div>',
             unsafe_allow_html=True,
@@ -864,10 +1099,10 @@ def render_photo_booth_page(
             label_visibility="collapsed",
             key=f"booth_bg_{mode}_{lang}",
         )
-        bg_mode: BackgroundMode = "portal" if selected_bg == bg_options[0] else "none"
+        chosen_bg: BackgroundMode = "portal" if selected_bg == bg_options[0] else "none"
 
         st.markdown(
-            f'<div class="booth-section-label" style="margin-top: 1.1rem;">{html.escape(capture_heading)}</div>',
+            f'<div class="booth-section-label" style="margin-top: 1rem;">{html.escape(capture_heading)}</div>',
             unsafe_allow_html=True,
         )
         cam_tab, upload_tab = st.tabs([tab_camera, tab_upload])
@@ -883,26 +1118,42 @@ def render_photo_booth_page(
                 key=f"booth_upload_{mode}_{lang}",
             )
 
-    chosen_file = cam_photo if cam_photo is not None else uploaded_photo
-    photo_data_uri = ""
-    if chosen_file is not None:
-        photo_bytes = chosen_file.getvalue()
-        photo_mime = getattr(chosen_file, "type", None) or "image/jpeg"
-        photo_data_uri = encode_image_data_uri(photo_bytes, photo_mime)
+        chosen_file = cam_photo if cam_photo is not None else uploaded_photo
+        uri = ""
+        if chosen_file is not None:
+            photo_bytes = chosen_file.getvalue()
+            photo_mime = getattr(chosen_file, "type", None) or "image/jpeg"
+            uri = encode_image_data_uri(photo_bytes, photo_mime)
+        return chosen_bg, uri
 
-    with right_col:
+    def _render_preview(chosen_bg: BackgroundMode, uri: str) -> None:
         st.markdown(
-            f'<div class="booth-section-label" style="text-align: center;">{html.escape(preview_heading)}</div>',
+            f'<div class="booth-section-label" style="text-align: center; margin-top: {"0.8rem" if device_version == "phone" else "0.4rem"};">{html.escape(preview_heading)}</div>',
             unsafe_allow_html=True,
         )
         booth_html = build_photo_booth_html(
             language=lang,
             mode=mode,
-            background=bg_mode,
+            background=chosen_bg,
             user_name=user_name,
-            photo_data_uri=photo_data_uri,
+            photo_data_uri=uri,
+            device_version=device_version,
         )
-        components.html(booth_html, height=640, scrolling=False)
+        components.html(
+            booth_html,
+            height=540 if device_version == "phone" else 640,
+            scrolling=False,
+        )
+
+    if device_version == "phone":
+        bg_mode, photo_data_uri = _render_controls()
+        _render_preview(bg_mode, photo_data_uri)
+    else:
+        left_col, right_col = st.columns([1.05, 1.0], gap="large")
+        with left_col:
+            bg_mode, photo_data_uri = _render_controls()
+        with right_col:
+            _render_preview(bg_mode, photo_data_uri)
 
 
 def render_wishes_show(
@@ -910,19 +1161,23 @@ def render_wishes_show(
     user_name: str,
     mode: ShowMode = "newyear",
     start_at_finale: bool = False,
+    device_version: DeviceVersion = "laptop",
 ) -> None:
     """Render the full-viewport New Year or CNY show + v2 Take Photo bridge."""
     st.markdown(GOOGLE_FONTS_LINK, unsafe_allow_html=True)
-    st.markdown(_build_show_css(mode), unsafe_allow_html=True)
+    st.markdown(_build_show_css(mode, device_version), unsafe_allow_html=True)
 
-    back_label = "← 语言 / Language" if lang == "zh" else "← Language / 语言"
+    if device_version == "phone":
+        back_label = "← 返回" if lang == "zh" else "← Back"
+    else:
+        back_label = "← 语言 / Language" if lang == "zh" else "← Language / 语言"
     st.button(back_label, key="back_to_start", on_click=reset_to_startup)
 
     # Mount the v2 bidirectional listener so the eye-catching Take Photo button
     # below 2027 (appearing ~1s after the final slide) opens the Photo Booth seamlessly.
     bridge = get_portal_bridge()
     bridge(
-        key=f"portal_bridge_{mode}_{lang}",
+        key=f"portal_bridge_{mode}_{lang}_{device_version}",
         on_open_photo_booth_change=open_photo_booth,
     )
 
@@ -931,14 +1186,17 @@ def render_wishes_show(
         user_name,
         mode=mode,
         start_at_finale=start_at_finale,
+        device_version=device_version,
     )
     components.html(html_content, height=900, scrolling=False)
 
 
+active_device_version: DeviceVersion = st.session_state.device_version
+
 if st.session_state.language is None:
-    render_startup_page()
+    render_startup_page(active_device_version)
 elif not st.session_state.started:
-    render_name_prompt_page(st.session_state.language)
+    render_name_prompt_page(st.session_state.language, active_device_version)
 else:
     portal_status = get_portal_status(st.session_state.user_name)
     if portal_status in ("newyear_open", "cny_open"):
@@ -948,6 +1206,7 @@ else:
                 st.session_state.language,
                 st.session_state.user_name,
                 mode=active_mode,
+                device_version=active_device_version,
             )
         else:
             render_wishes_show(
@@ -955,10 +1214,12 @@ else:
                 st.session_state.user_name,
                 mode=active_mode,
                 start_at_finale=st.session_state.start_at_finale,
+                device_version=active_device_version,
             )
     else:
         render_portal_gate_page(
             portal_status,
             st.session_state.language,
             st.session_state.user_name,
+            device_version=active_device_version,
         )

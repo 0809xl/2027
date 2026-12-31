@@ -15,7 +15,7 @@ function getTargetSheet_() {
 
 function doGet() {
   return ContentService.createTextOutput(
-    JSON.stringify({ ok: true, status: "ready" })
+    JSON.stringify({ ok: true, status: "ready", columns: 6 })
   ).setMimeType(ContentService.MimeType.JSON);
 }
 
@@ -25,7 +25,9 @@ function doPost(e) {
   try {
     var sheet = getTargetSheet_();
     if (sheet.getLastRow() === 0) {
-      sheet.appendRow(["Index", "Name", "Language", "Portal", "Timestamp (UTC+8)"]);
+      sheet.appendRow(["Index", "Name", "Language", "Portal", "Timestamp (UTC+8)", "Device"]);
+    } else if (!String(sheet.getRange(1, 6).getValue() || "").trim()) {
+      sheet.getRange(1, 6).setValue("Device");
     }
 
     var rawBody = (e && e.postData && e.postData.contents) ? e.postData.contents : "{}";
@@ -34,6 +36,7 @@ function doPost(e) {
     var language = String(body.language || "");
     var portal = String(body.portal || "");
     var timestamp = String(body.timestamp || "");
+    var device = String(body.device || "");
 
     if (!name) {
       return ContentService.createTextOutput(
@@ -54,10 +57,10 @@ function doPost(e) {
       nextIndex = Math.max(highest, lastRow - 1) + 1;
     }
 
-    sheet.appendRow([nextIndex, name, language, portal, timestamp]);
+    sheet.appendRow([nextIndex, name, language, portal, timestamp, device]);
 
     return ContentService.createTextOutput(
-      JSON.stringify({ ok: true, index: nextIndex, name: name })
+      JSON.stringify({ ok: true, index: nextIndex, name: name, device: device })
     ).setMimeType(ContentService.MimeType.JSON);
   } catch (err) {
     return ContentService.createTextOutput(

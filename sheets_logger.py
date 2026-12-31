@@ -26,7 +26,7 @@ from portal import LanguageCode, current_portal_time
 
 logger = logging.getLogger(__name__)
 
-HEADERS = ["Index", "Name", "Language", "Portal", "Timestamp (UTC+8)"]
+HEADERS = ["Index", "Name", "Language", "Portal", "Timestamp (UTC+8)", "Device"]
 LOCAL_CSV_PATH = Path(__file__).resolve().parent / "visitors_log.csv"
 
 
@@ -72,6 +72,7 @@ def _append_via_gspread(
     language_label: str,
     portal_label: str,
     timestamp_str: str,
+    device_label: str,
 ) -> LogResult | None:
     """Append a sequentially indexed row via gspread + Service Account if configured."""
     sa_info = _read_secret("gcp_service_account")
@@ -121,10 +122,14 @@ def _append_via_gspread(
         if not col_a:
             worksheet.append_row(HEADERS, value_input_option="USER_ENTERED")
             col_a = [HEADERS[0]]
+        else:
+            row_1 = worksheet.row_values(1)
+            if len(row_1) < len(HEADERS) or not str(row_1[5]).strip():
+                worksheet.update_acell("F1", HEADERS[5])
 
         next_idx = _next_numeric_index(col_a)
         worksheet.append_row(
-            [next_idx, name, language_label, portal_label, timestamp_str],
+            [next_idx, name, language_label, portal_label, timestamp_str, device_label],
             value_input_option="USER_ENTERED",
         )
         return LogResult(backend="gspread", index=next_idx, ok=True)
@@ -137,6 +142,7 @@ def _append_via_webhook(
     language_label: str,
     portal_label: str,
     timestamp_str: str,
+    device_label: str,
 ) -> LogResult | None:
     """Append a row via a Google Apps Script Web App webhook if configured."""
     webhook_url = _read_secret("gsheet_webhook_url")
@@ -149,6 +155,7 @@ def _append_via_webhook(
         "language": language_label,
         "portal": portal_label,
         "timestamp": timestamp_str,
+        "device": device_label,
     }
 
     try:
@@ -205,6 +212,7 @@ def _append_local_csv(
     language_label: str,
     portal_label: str,
     timestamp_str: str,
+    device_label: str,
     csv_path: Path = LOCAL_CSV_PATH,
 ) -> LogResult:
     """Fallback local CSV logger keeping sequential numerical order."""
@@ -222,7 +230,9 @@ def _append_local_csv(
             writer = csv.writer(fh)
             if not file_exists:
                 writer.writerow(HEADERS)
-            writer.writerow([next_idx, name, language_label, portal_label, timestamp_str])
+            writer.writerow(
+                [next_idx, name, language_label, portal_label, timestamp_str, device_label]
+            )
 
         return LogResult(backend="local_csv", index=next_idx, ok=True)
     except Exception as exc:
@@ -233,9 +243,10 @@ def log_visitor(
     name: str,
     language: LanguageCode,
     portal_status: str,
+    device: str = "Unknown Device",
     csv_path: Path = LOCAL_CSV_PATH,
 ) -> LogResult:
-    """Record a visitor's name with the next sequential index number.
+    """Record a visitor's name and device type with the next sequential index number.
 
     Tries live Google Sheets (gspread Service Account, then Apps Script Webhook),
     and always falls back safely to local CSV if Google Sheets is not configured.
@@ -253,19 +264,25 @@ def log_visitor(
     }
     portal_label = portal_map.get(portal_status, portal_status)
     timestamp_str = current_portal_time().strftime("%Y-%m-%d %H:%M:%S")
+    device_label = (device or "Unknown Device").strip() or "Unknown Device"
 
     gspread_res = _append_via_gspread(
-        cleaned_name, language_label, portal_label, timestamp_str
+        cleaned_name, language_label, portal_label, timestamp_str, device_label
     )
     if gspread_res is not None and gspread_res.ok:
         return gspread_res
 
     webhook_res = _append_via_webhook(
-        cleaned_name, language_label, portal_label, timestamp_str
+        cleaned_name, language_label, portal_label, timestamp_str, device_label
     )
     if webhook_res is not None and webhook_res.ok:
         return webhook_res
 
     return _append_local_csv(
-        cleaned_name, language_label, portal_label, timestamp_str, csv_path=csv_path
+        cleaned_name,
+        language_label,
+        portal_label,
+        timestamp_str,
+        device_label,
+        csv_path=csv_path,
     )

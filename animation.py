@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 from typing import Literal
 
+from device import DeviceVersion
+
 LanguageCode = Literal["en", "zh"]
 ShowMode = Literal["newyear", "cny"]
 
@@ -87,6 +89,51 @@ WISH_SEQUENCES_BY_MODE: dict[ShowMode, dict[LanguageCode, list[dict[str, object]
     },
 }
 
+# Portrait-wrapped sequences tailored for narrow Phone screens so every word stays large & crisp.
+PHONE_WISH_SEQUENCES_BY_MODE: dict[ShowMode, dict[LanguageCode, list[dict[str, object]]]] = {
+    "newyear": {
+        "zh": WISH_SEQUENCES_BY_MODE["newyear"]["zh"],
+        "en": [
+            {"text": "3", "duration": 1500, "kind": "countdown"},
+            {"text": "2", "duration": 1500, "kind": "countdown"},
+            {"text": "1", "duration": 1500, "kind": "countdown"},
+            {"text": "With that\nthe 2026\nseason ended", "duration": 3600, "kind": "wish"},
+            {"text": "Welcome\n2027", "duration": 3300, "kind": "wish"},
+            {"text": "May We", "duration": 3000, "kind": "wish"},
+            {"text": "In the\nNew Year", "duration": 3300, "kind": "wish"},
+            {"text": "Zero\nWorries", "duration": 3300, "kind": "wish"},
+            {"text": "Chase\nOur Dreams", "duration": 3300, "kind": "wish"},
+            {"text": "Pure\nJoy", "duration": 3200, "kind": "wish"},
+            {"text": "Zero\nRegrets", "duration": 3300, "kind": "wish"},
+            {"text": "Gain Lots\nof Pleasant\nMemories", "duration": 3600, "kind": "wish"},
+            {"text": "Every Wish\nCome True", "duration": 3400, "kind": "wish"},
+            {"text": "Happy\nNew Year", "duration": 3400, "kind": "happy"},
+            {"text": "Personal Note", "duration": 9000, "kind": "note"},
+            {"text": "Happy\nNew Year\n2027", "duration": 0, "kind": "finale"},
+        ],
+    },
+    "cny": {
+        "zh": WISH_SEQUENCES_BY_MODE["cny"]["zh"],
+        "en": [
+            {"text": "3", "duration": 1500, "kind": "countdown"},
+            {"text": "2", "duration": 1500, "kind": "countdown"},
+            {"text": "1", "duration": 1500, "kind": "countdown"},
+            {"text": "Farewell Old\nWelcome New", "duration": 3500, "kind": "wish"},
+            {"text": "Year of\nthe Goat\n2027", "duration": 3500, "kind": "wish"},
+            {"text": "May You\nHave", "duration": 3100, "kind": "wish"},
+            {"text": "Abundant\nJoy", "duration": 3300, "kind": "wish"},
+            {"text": "Good\nHealth", "duration": 3200, "kind": "wish"},
+            {"text": "Chase Your\nDreams", "duration": 3300, "kind": "wish"},
+            {"text": "Zero\nRegrets", "duration": 3300, "kind": "wish"},
+            {"text": "Warm Family\nReunions", "duration": 3500, "kind": "wish"},
+            {"text": "Prosperity &\nGood Fortune", "duration": 3500, "kind": "wish"},
+            {"text": "Happy\nChinese\nNew Year", "duration": 3500, "kind": "happy"},
+            {"text": "CNY Note", "duration": 9000, "kind": "note"},
+            {"text": "Happy\nCNY\n2027", "duration": 0, "kind": "finale"},
+        ],
+    },
+}
+
 UI_LABELS_BY_MODE: dict[ShowMode, dict[LanguageCode, dict[str, str]]] = {
     "newyear": {
         "zh": {
@@ -96,6 +143,7 @@ UI_LABELS_BY_MODE: dict[ShowMode, dict[LanguageCode, dict[str, str]]] = {
             "soundOn": "音乐开",
             "soundOff": "音乐关",
             "hint": "点击屏幕绽放多彩烟花 · 点击右上角开启跨年电音",
+            "hintMobile": "轻触屏幕绽放多彩烟花 · 点击右上角图标控制音乐",
             "title": "2027 跨年祝福",
             "noteContinue": "开启 2027 烟花盛典 →",
             "noteSalutationPrefix": "亲爱的",
@@ -114,6 +162,7 @@ UI_LABELS_BY_MODE: dict[ShowMode, dict[LanguageCode, dict[str, str]]] = {
             "soundOn": "Music On",
             "soundOff": "Music Off",
             "hint": "Click anywhere for colorful fireworks · Toggle Music for New Year hype",
+            "hintMobile": "Tap anywhere for fireworks · Tap top-right icons for controls",
             "title": "2027 New Year Wishes",
             "noteContinue": "Celebrate 2027 →",
             "noteSalutationPrefix": "Dear ",
@@ -134,6 +183,7 @@ UI_LABELS_BY_MODE: dict[ShowMode, dict[LanguageCode, dict[str, str]]] = {
             "soundOn": "音乐开",
             "soundOff": "音乐关",
             "hint": "点击屏幕绽放新春烟花 · 点击右上角开启新春喜庆电音",
+            "hintMobile": "轻触屏幕绽放新春烟花 · 点击右上角图标控制音乐",
             "title": "2027 新春祝福",
             "noteContinue": "开启 2027 新春烟花 →",
             "noteSalutationPrefix": "亲爱的",
@@ -152,6 +202,7 @@ UI_LABELS_BY_MODE: dict[ShowMode, dict[LanguageCode, dict[str, str]]] = {
             "soundOn": "Music On",
             "soundOff": "Music Off",
             "hint": "Click anywhere for festive fireworks · Toggle Music for CNY hype",
+            "hintMobile": "Tap anywhere for fireworks · Tap top-right icons for controls",
             "title": "2027 Chinese New Year Wishes",
             "noteContinue": "Celebrate CNY 2027 →",
             "noteSalutationPrefix": "Dear ",
@@ -182,18 +233,29 @@ def build_cross_year_html(
     user_name: str = "",
     mode: ShowMode = "newyear",
     start_at_finale: bool = False,
+    device_version: DeviceVersion = "laptop",
 ) -> str:
-    """Return a self-contained fullscreen HTML document for the New Year or CNY show."""
+    """Return a self-contained fullscreen HTML document for the New Year or CNY show.
+
+    Supports both ``laptop`` (widescreen desktop) and ``phone`` (portrait mobile)
+    experiences inside the same app.
+    """
     lang: LanguageCode = "zh" if language == "zh" else "en"
     show_mode: ShowMode = "cny" if mode == "cny" else "newyear"
+    ver: DeviceVersion = "phone" if device_version == "phone" else "laptop"
     cleaned_name = user_name.strip() or ("朋友" if lang == "zh" else "Friend")
 
-    sequence_json = _safe_json_for_script(WISH_SEQUENCES_BY_MODE[show_mode][lang])
+    sequence_source = (
+        PHONE_WISH_SEQUENCES_BY_MODE if ver == "phone" else WISH_SEQUENCES_BY_MODE
+    )
+    sequence_json = _safe_json_for_script(sequence_source[show_mode][lang])
     labels_json = _safe_json_for_script(UI_LABELS_BY_MODE[show_mode][lang])
     lang_json = _safe_json_for_script(lang)
     mode_json = _safe_json_for_script(show_mode)
+    version_json = _safe_json_for_script(ver)
     name_json = _safe_json_for_script(cleaned_name)
     start_finale_json = _safe_json_for_script(bool(start_at_finale))
+    body_cls = "device-phone" if ver == "phone" else "device-laptop"
 
     if show_mode == "cny":
         stage_bg = "radial-gradient(circle at 50% 50%, #2a0408 0%, #100103 58%, #020000 100%)"
@@ -255,9 +317,25 @@ def build_cross_year_html(
       inset: 0;
       width: 100vw;
       height: 100vh;
+      height: 100dvh;
       background: {stage_bg};
       overflow: hidden;
       cursor: pointer;
+    }}
+
+    /* When Phone version is opened on a desktop/laptop screen, frame it cleanly as a portrait phone viewport */
+    @media (min-width: 540px) {{
+      body.device-phone .stage {{
+        inset: auto;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        width: min(430px, 100vw);
+        height: min(92dvh, 860px);
+        border-radius: 28px;
+        border: 1.5px solid {hud_border};
+        box-shadow: 0 24px 80px rgba(0, 0, 0, 0.85);
+      }}
     }}
 
     canvas {{
@@ -286,7 +364,7 @@ def build_cross_year_html(
 
     /* Clean, glow-free Personalized Note Overlay (background + message only) */
     .note-overlay {{
-      position: fixed;
+      position: absolute;
       inset: 0;
       z-index: 12;
       display: flex;
@@ -382,7 +460,7 @@ def build_cross_year_html(
 
     /* Subtle HUD controls */
     .hud-top-right {{
-      position: fixed;
+      position: absolute;
       top: 16px;
       right: 16px;
       z-index: 20;
@@ -438,7 +516,7 @@ def build_cross_year_html(
 
     /* Eye-catching Take Photo CTA directly below 2027 (appears ~1s after final slide) */
     .photo-cta-wrap {{
-      position: fixed;
+      position: absolute;
       left: 50%;
       bottom: 72px;
       transform: translateX(-50%) translateY(18px) scale(0.92);
@@ -528,7 +606,7 @@ def build_cross_year_html(
     }}
 
     .hud-bottom {{
-      position: fixed;
+      position: absolute;
       left: 50%;
       bottom: 18px;
       transform: translateX(-50%);
@@ -590,6 +668,94 @@ def build_cross_year_html(
       text-align: center;
     }}
 
+    /* Dedicated Phone Version styling: compact icon HUD, safe wrapping CTA, stacked Note footer */
+    body.device-phone .hud-top-right {{
+      top: 12px;
+      right: 12px;
+      gap: 7px;
+    }}
+    body.device-phone .hud-btn {{
+      width: 38px;
+      height: 38px;
+      padding: 0;
+      justify-content: center;
+      border-radius: 50%;
+    }}
+    body.device-phone .hud-btn svg {{
+      width: 16px;
+      height: 16px;
+    }}
+    body.device-phone .hud-btn .hud-text {{
+      display: none;
+    }}
+    body.device-phone .note-overlay {{
+      padding: 16px;
+    }}
+    body.device-phone .note-card {{
+      width: 100%;
+      padding: 24px 20px;
+      border-radius: 18px;
+    }}
+    body.device-phone .note-salutation {{
+      font-size: 1.35rem;
+      margin-bottom: 12px;
+    }}
+    body.device-phone .note-body {{
+      font-size: 1.02rem;
+      line-height: 1.78;
+      margin-bottom: 20px;
+    }}
+    body.device-phone .note-footer {{
+      flex-direction: column;
+      align-items: stretch;
+      gap: 12px;
+    }}
+    body.device-phone .note-signature {{
+      font-size: 1.2rem;
+    }}
+    body.device-phone .note-next-btn {{
+      width: 100%;
+      padding: 11px 18px;
+      font-size: 14.5px;
+      text-align: center;
+    }}
+    body.device-phone .photo-cta-wrap {{
+      width: calc(100% - 28px);
+      bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+      display: flex;
+      justify-content: center;
+    }}
+    body.device-phone .photo-cta-btn {{
+      white-space: normal;
+      text-align: center;
+      justify-content: center;
+      padding: 12px 20px;
+      font-size: 14.5px;
+      line-height: 1.32;
+      gap: 8px;
+      max-width: 100%;
+    }}
+    body.device-phone .hud-bottom {{
+      bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+      width: calc(100% - 20px);
+      gap: 6px;
+    }}
+    body.device-phone .progress-dots {{
+      gap: 4px;
+      padding: 5px 9px;
+    }}
+    body.device-phone .progress-dot {{
+      width: 5px;
+      height: 5px;
+    }}
+    body.device-phone .progress-dot.current {{
+      width: 14px;
+    }}
+    body.device-phone .hint-text {{
+      font-size: 10.5px;
+      letter-spacing: 0.04em;
+    }}
+
     @media (max-width: 640px) {{
       .hud-top-right {{
         top: 12px;
@@ -607,7 +773,7 @@ def build_cross_year_html(
     }}
   </style>
 </head>
-<body>
+<body class="{body_cls}">
   <div class="stage" id="stage">
     <canvas id="matrix-canvas"></canvas>
     <canvas id="heart-canvas"></canvas>
@@ -627,11 +793,11 @@ def build_cross_year_html(
     <div class="hud-top-right" id="hud-controls">
       <button class="hud-btn" id="btn-sound" type="button" aria-label="Toggle music">
         <span id="sound-icon" aria-hidden="true"></span>
-        <span id="sound-label"></span>
+        <span class="hud-text" id="sound-label"></span>
       </button>
       <button class="hud-btn" id="btn-pause" type="button" aria-label="Pause or play">
         <span id="pause-icon" aria-hidden="true"></span>
-        <span id="pause-label"></span>
+        <span class="hud-text" id="pause-label"></span>
       </button>
       <button class="hud-btn" id="btn-replay" type="button" aria-label="Replay sequence">
         <span aria-hidden="true">
@@ -640,7 +806,7 @@ def build_cross_year_html(
             <path d="M3 3v5h5" />
           </svg>
         </span>
-        <span id="replay-label"></span>
+        <span class="hud-text" id="replay-label"></span>
       </button>
     </div>
 
@@ -666,6 +832,8 @@ def build_cross_year_html(
       const LANGUAGE = {lang_json};
       const MODE = {mode_json};
       const IS_CNY = MODE === "cny";
+      const DEVICE_VERSION = {version_json};
+      const IS_PHONE = DEVICE_VERSION === "phone";
       const USER_NAME = {name_json};
       const START_AT_FINALE = {start_finale_json};
       const SEQUENCE = {sequence_json};
@@ -717,11 +885,14 @@ def build_cross_year_html(
 
       soundIcon.innerHTML = ICONS.soundOn;
       soundLabel.textContent = LABELS.soundOn;
+      btnSound.title = LABELS.soundOn;
       btnSound.classList.add("active");
       pauseIcon.innerHTML = ICONS.pause;
       pauseLabel.textContent = LABELS.pause;
+      btnPause.title = LABELS.pause;
       replayLabel.textContent = LABELS.replay;
-      hintTextEl.textContent = LABELS.hint;
+      btnReplay.title = LABELS.replay;
+      hintTextEl.textContent = IS_PHONE ? (LABELS.hintMobile || LABELS.hint) : LABELS.hint;
 
       // Build clickable progress indicator
       const progressDotButtons = SEQUENCE.map((item, idx) => {{
@@ -740,6 +911,14 @@ def build_cross_year_html(
       let width = window.innerWidth;
       let height = window.innerHeight;
       let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      function measureStage() {{
+        const rect = stage.getBoundingClientRect();
+        width = Math.max(240, Math.round(rect.width || window.innerWidth));
+        height = Math.max(320, Math.round(rect.height || window.innerHeight));
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+      }}
+      measureStage();
 
       // ============================================================
       // 1. MATRIX RAIN STRINGS
@@ -805,7 +984,7 @@ def build_cross_year_html(
         matrixCanvas.height = Math.floor(height * dpr);
         matrixCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-        rainFontSize = width < 640 ? 12 : 14;
+        rainFontSize = IS_PHONE ? 11 : (width < 640 ? 12 : 14);
         rainColStep = IS_CNY && LANGUAGE === "zh" ? Math.round(rainFontSize * 1.45) : rainFontSize;
         rainRowStep = Math.round(rainFontSize * (IS_CNY && LANGUAGE === "zh" ? 1.32 : 1.16));
         rainColumns = Math.ceil(width / rainColStep);
@@ -868,11 +1047,11 @@ def build_cross_year_html(
       //    CNY 2027: Swaying Glowing Red & Gold Chinese Lantern (灯笼)
       // ============================================================
       const HEART_CONFIG = {{
-        length: 660,
+        length: IS_PHONE ? 460 : 660,
         duration: 1.95,
-        velocity: 82,
+        velocity: IS_PHONE ? 68 : 82,
         effect: -0.74,
-        spriteSize: 22,
+        spriteSize: IS_PHONE ? 18 : 22,
       }};
 
       function pointOnHeart(t) {{
@@ -1120,7 +1299,7 @@ def build_cross_year_html(
 
         for (let i = 0; i < count; i++) {{
           const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.2;
-          const speed = 115 + Math.random() * 255;
+          const speed = IS_PHONE ? (80 + Math.random() * 165) : (115 + Math.random() * 255);
           const col = colors[Math.floor(Math.random() * colors.length)];
           sparks.push({{
             x,
@@ -1143,7 +1322,7 @@ def build_cross_year_html(
           const innerCount = Math.floor(count * 0.5);
           for (let i = 0; i < innerCount; i++) {{
             const angle = (Math.PI * 2 * i) / innerCount;
-            const speed = 65 + Math.random() * 85;
+            const speed = IS_PHONE ? (45 + Math.random() * 60) : (65 + Math.random() * 85);
             const col = secondaryColors[Math.floor(Math.random() * secondaryColors.length)];
             sparks.push({{
               x,
@@ -1203,8 +1382,11 @@ def build_cross_year_html(
         heartCtx.clearRect(0, 0, width, height);
 
         const minDim = Math.min(width, height);
-        const emblemScale = (minDim * 0.52) / 350;
-        const velScale = Math.max(0.6, emblemScale);
+        const emblemSpan = IS_PHONE
+          ? Math.min(width * 0.80, height * 0.46)
+          : minDim * 0.52;
+        const emblemScale = emblemSpan / 350;
+        const velScale = Math.max(0.55, emblemScale);
         const isNoteSlide = SEQUENCE[currentSlide]?.kind === "note";
         const isFinaleSlide = SEQUENCE[currentSlide]?.kind === "finale";
         const emblemOpacityMul = isNoteSlide ? 0.42 : 1.0;
@@ -1309,12 +1491,16 @@ def build_cross_year_html(
         // Continuous rich multicolor fireworks during the Grand Finale
         if (isFinaleSlide) {{
           finaleFireworkTimer += dt;
-          if (finaleFireworkTimer > 0.24) {{
+          const volleyInterval = IS_PHONE ? 0.34 : 0.24;
+          if (finaleFireworkTimer > volleyInterval) {{
             finaleFireworkTimer = 0;
             const launchOne = () => {{
               const zone = Math.random();
               let tx, ty;
-              if (zone < 0.36) {{
+              if (IS_PHONE) {{
+                tx = width * (0.12 + Math.random() * 0.76);
+                ty = height * (0.11 + Math.random() * 0.28);
+              }} else if (zone < 0.36) {{
                 tx = width * (0.07 + Math.random() * 0.25);
                 ty = height * (0.12 + Math.random() * 0.46);
               }} else if (zone < 0.72) {{
@@ -1327,7 +1513,7 @@ def build_cross_year_html(
               launchRocket(tx, ty);
             }};
             launchOne();
-            if (Math.random() > 0.55) launchOne();
+            if (!IS_PHONE && Math.random() > 0.55) launchOne();
           }}
         }}
 
@@ -1382,7 +1568,10 @@ def build_cross_year_html(
             heartCtx.fill();
 
             if (r.age >= r.flightTime) {{
-              spawnFireworkBurst(r.x, r.y, 68 + Math.floor(Math.random() * 26), r.palette);
+              const burstCount = IS_PHONE
+                ? 44 + Math.floor(Math.random() * 18)
+                : 68 + Math.floor(Math.random() * 26);
+              spawnFireworkBurst(r.x, r.y, burstCount, r.palette);
               rockets.splice(i, 1);
             }}
           }}
@@ -1391,8 +1580,9 @@ def build_cross_year_html(
 
         // Update and render colorful firework bursts with lush glowing comet trails
         if (sparks.length > 0) {{
-          if (sparks.length > 1800) {{
-            sparks.splice(0, sparks.length - 1800);
+          const maxSparks = IS_PHONE ? 1050 : 1800;
+          if (sparks.length > maxSparks) {{
+            sparks.splice(0, sparks.length - maxSparks);
           }}
           heartCtx.save();
           heartCtx.globalCompositeOperation = "lighter";
@@ -1464,24 +1654,28 @@ def build_cross_year_html(
         const isSingleChar = lines.length === 1 && lines[0].length === 1;
         const isChinese = LANGUAGE === "zh";
 
-        const maxWidth = width * (isChinese ? 0.90 : 0.86);
-        const maxHeight = height * (isChinese ? 0.70 : 0.56);
+        const maxWidth = width * (IS_PHONE ? 0.92 : (isChinese ? 0.90 : 0.86));
+        const maxHeight = height * (IS_PHONE ? (isChinese ? 0.56 : 0.52) : (isChinese ? 0.70 : 0.56));
         const fontFamily = getTextFontFamily();
 
         let fontSize;
         if (isSingleChar || kind === "countdown") {{
-          fontSize = Math.min(height * 0.37, width * 0.38, 300);
+          fontSize = IS_PHONE
+            ? Math.min(height * 0.28, width * 0.56, 220)
+            : Math.min(height * 0.37, width * 0.38, 300);
         }} else if (isChinese) {{
           if (lines.length === 1) {{
-            fontSize = Math.min(height * 0.38, 290);
+            fontSize = IS_PHONE ? Math.min(height * 0.20, width * 0.30, 140) : Math.min(height * 0.38, 290);
           }} else {{
-            fontSize = Math.min(height * 0.28, 225);
+            fontSize = IS_PHONE ? Math.min(height * 0.16, width * 0.24, 118) : Math.min(height * 0.28, 225);
           }}
         }} else {{
           if (lines.length === 1) {{
-            fontSize = Math.min(height * 0.27, 210);
+            fontSize = IS_PHONE ? Math.min(height * 0.16, width * 0.26, 128) : Math.min(height * 0.27, 210);
+          }} else if (lines.length >= 3) {{
+            fontSize = IS_PHONE ? Math.min(height * 0.125, width * 0.21, 96) : Math.min(height * 0.15, 120);
           }} else {{
-            fontSize = Math.min(height * 0.19, 152);
+            fontSize = IS_PHONE ? Math.min(height * 0.14, width * 0.22, 108) : Math.min(height * 0.19, 152);
           }}
         }}
 
@@ -1493,14 +1687,22 @@ def build_cross_year_html(
         if (widest > maxWidth && widest > 0) {{
           fontSize = fontSize * (maxWidth / widest);
         }}
-        const lineHeightRatio = lines.length > 1 ? (isChinese ? 1.15 : 1.18) : 1.05;
+        const lineHeightRatio = lines.length > 1 ? (isChinese ? 1.16 : 1.18) : 1.05;
         if (lines.length * fontSize * lineHeightRatio > maxHeight) {{
           fontSize = maxHeight / (lines.length * lineHeightRatio);
         }}
-        fontSize = Math.max(36, Math.round(fontSize));
+        fontSize = Math.max(IS_PHONE ? 28 : 36, Math.round(fontSize));
 
         let gap;
-        if (isChinese) {{
+        if (IS_PHONE) {{
+          if (isChinese) {{
+            gap = Math.max(4, Math.min(7, Math.round(fontSize / 25)));
+          }} else {{
+            gap = isSingleChar
+              ? Math.max(5, Math.min(9, Math.round(fontSize / 21)))
+              : Math.max(4, Math.min(7, Math.round(fontSize / 15)));
+          }}
+        }} else if (isChinese) {{
           gap = isSingleChar
             ? Math.max(6, Math.min(9, Math.round(fontSize / 29)))
             : Math.max(6, Math.min(8, Math.round(fontSize / 28)));
@@ -1551,7 +1753,7 @@ def build_cross_year_html(
           if (pts.length > 0) {{
             const offsetX = w * 0.5 - (minX + maxX) * 0.5;
             // Lift the final slide slightly so the Take Photo button sits cleanly below 2027
-            const verticalShift = kind === "finale" ? -h * 0.055 : 0;
+            const verticalShift = kind === "finale" ? (IS_PHONE ? -h * 0.085 : -h * 0.055) : 0;
             const offsetY = h * 0.5 + verticalShift - (minY + maxY) * 0.5;
             for (let i = 0; i < pts.length; i++) {{
               pts[i].x += offsetX;
@@ -1561,7 +1763,7 @@ def build_cross_year_html(
           return pts;
         }}
 
-        const maxPoints = isChinese ? 3000 : 2500;
+        const maxPoints = IS_PHONE ? 2200 : (isChinese ? 3000 : 2500);
         let points = extractWithGap(gap);
         while (points.length > maxPoints && gap < 18) {{
           gap += 1;
@@ -1569,8 +1771,8 @@ def build_cross_year_html(
         }}
 
         const dotRadius = isChinese
-          ? Math.max(1.15, Math.min(1.8, gap * 0.24))
-          : Math.max(1.85, gap * 0.39);
+          ? (IS_PHONE ? Math.max(1.0, Math.min(1.5, gap * 0.24)) : Math.max(1.15, Math.min(1.8, gap * 0.24)))
+          : (IS_PHONE ? Math.max(1.35, Math.min(2.4, gap * 0.36)) : Math.max(1.85, gap * 0.39));
         return {{ points, dotRadius, gap }};
       }}
 
@@ -2116,7 +2318,9 @@ def build_cross_year_html(
 
       function updateSoundUI() {{
         soundIcon.innerHTML = isMusicOn ? ICONS.soundOn : ICONS.soundOff;
-        soundLabel.textContent = isMusicOn ? LABELS.soundOn : LABELS.soundOff;
+        const txt = isMusicOn ? LABELS.soundOn : LABELS.soundOff;
+        soundLabel.textContent = txt;
+        btnSound.title = txt;
         btnSound.classList.toggle("active", isMusicOn);
       }}
 
@@ -2169,11 +2373,12 @@ def build_cross_year_html(
         updateProgressUI();
 
         if (item.kind === "happy") {{
-          spawnFireworkBurst(width * 0.22, height * 0.28, 56);
-          spawnFireworkBurst(width * 0.78, height * 0.26, 56);
+          const burst = IS_PHONE ? 38 : 56;
+          spawnFireworkBurst(width * 0.22, height * 0.26, burst);
+          spawnFireworkBurst(width * 0.78, height * 0.24, burst);
         }} else if (item.kind === "finale") {{
           finaleFireworkTimer = 0;
-          launchFinaleVolley(6);
+          launchFinaleVolley(IS_PHONE ? 4 : 6);
           // Show the eye-catching Take Photo button ~1 second after the final slide appears
           photoCtaTimer = setTimeout(() => {{
             if (SEQUENCE[currentSlide]?.kind === "finale") {{
@@ -2216,7 +2421,9 @@ def build_cross_year_html(
         ev.stopPropagation();
         isPaused = !isPaused;
         pauseIcon.innerHTML = isPaused ? ICONS.play : ICONS.pause;
-        pauseLabel.textContent = isPaused ? LABELS.play : LABELS.pause;
+        const txt = isPaused ? LABELS.play : LABELS.pause;
+        pauseLabel.textContent = txt;
+        btnPause.title = txt;
         btnPause.classList.toggle("active", isPaused);
       }});
 
@@ -2226,13 +2433,19 @@ def build_cross_year_html(
         reachedEnd = false;
         pauseIcon.innerHTML = ICONS.pause;
         pauseLabel.textContent = LABELS.pause;
+        btnPause.title = LABELS.pause;
         btnPause.classList.remove("active");
         hasRenderedFirstSlide = false;
         showSlide(0);
       }});
 
       stage.addEventListener("click", (ev) => {{
-        spawnFireworkBurst(ev.clientX, ev.clientY, 64);
+        const rect = stage.getBoundingClientRect();
+        spawnFireworkBurst(
+          ev.clientX - rect.left,
+          ev.clientY - rect.top,
+          IS_PHONE ? 46 : 64
+        );
       }});
 
       setTimeout(() => {{
@@ -2241,9 +2454,7 @@ def build_cross_year_html(
 
       let resizeTimeout = null;
       window.addEventListener("resize", () => {{
-        width = window.innerWidth;
-        height = window.innerHeight;
-        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        measureStage();
         initMatrix();
         initHeartCanvas();
         initTextCanvas();
@@ -2309,6 +2520,7 @@ def build_cross_year_html(
       }}
 
       async function init() {{
+        measureStage();
         initMatrix();
         initHeartCanvas();
         initTextCanvas();

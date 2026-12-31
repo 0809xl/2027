@@ -7,6 +7,7 @@ import json
 from typing import Literal
 
 from animation import LanguageCode, ShowMode
+from device import DeviceVersion
 
 BackgroundMode = Literal["portal", "none"]
 
@@ -18,6 +19,7 @@ FINAL_WISH_TEXT: dict[ShowMode, dict[LanguageCode, dict[str, str]]] = {
             "sub_badge": "2026 → 2027",
             "placeholder_title": "Your Photo With Friends and Family",
             "placeholder_sub": "Snap a photo or upload one on the left",
+            "placeholder_sub_phone": "Snap a photo or upload one above",
             "download_btn": "Download Framed Photo (PNG)",
             "download_filename": "happy-new-year-2027-photo.png",
             "status_loading": "Applying fireworks background filter behind people...",
@@ -31,6 +33,7 @@ FINAL_WISH_TEXT: dict[ShowMode, dict[LanguageCode, dict[str, str]]] = {
             "sub_badge": "2026 → 2027 · 跨年纪念",
             "placeholder_title": "与挚爱亲友的跨年合照",
             "placeholder_sub": "请在左侧拍照或上传照片",
+            "placeholder_sub_phone": "请在上方拍照或上传照片",
             "download_btn": "下载纪念照片 (PNG)",
             "download_filename": "2027-new-year-photo.png",
             "status_loading": "正在将烟花背景滤镜置于人物后方……",
@@ -46,6 +49,7 @@ FINAL_WISH_TEXT: dict[ShowMode, dict[LanguageCode, dict[str, str]]] = {
             "sub_badge": "Year of the Goat · 2027",
             "placeholder_title": "Your Festive Photo With Friends and Family",
             "placeholder_sub": "Snap a photo or upload one on the left",
+            "placeholder_sub_phone": "Snap a photo or upload one above",
             "download_btn": "Download Framed Photo (PNG)",
             "download_filename": "happy-cny-2027-photo.png",
             "status_loading": "Applying CNY fireworks background filter behind people...",
@@ -59,6 +63,7 @@ FINAL_WISH_TEXT: dict[ShowMode, dict[LanguageCode, dict[str, str]]] = {
             "sub_badge": "丁未羊年 · 新春纪念",
             "placeholder_title": "与挚爱亲友的新春合照",
             "placeholder_sub": "请在左侧拍照或上传照片",
+            "placeholder_sub_phone": "请在上方拍照或上传照片",
             "download_btn": "下载纪念照片 (PNG)",
             "download_filename": "2027-cny-photo.png",
             "status_loading": "正在将新春烟花背景置于人物后方……",
@@ -90,6 +95,7 @@ def build_photo_booth_html(
     background: BackgroundMode,
     user_name: str = "",
     photo_data_uri: str = "",
+    device_version: DeviceVersion = "laptop",
 ) -> str:
     """Return a self-contained HTML5 Canvas framed-photo composer & PNG downloader.
 
@@ -102,14 +108,19 @@ def build_photo_booth_html(
     lang: LanguageCode = "zh" if language == "zh" else "en"
     show_mode: ShowMode = "cny" if mode == "cny" else "newyear"
     bg_mode: BackgroundMode = "none" if background == "none" else "portal"
+    ver: DeviceVersion = "phone" if device_version == "phone" else "laptop"
+    is_phone = ver == "phone"
     cleaned_name = user_name.strip()
 
-    meta = FINAL_WISH_TEXT[show_mode][lang]
+    meta = dict(FINAL_WISH_TEXT[show_mode][lang])
+    if is_phone:
+        meta["placeholder_sub"] = meta["placeholder_sub_phone"]
     config_json = _safe_json_for_script(
         {
             "lang": lang,
             "mode": show_mode,
             "background": bg_mode,
+            "deviceVersion": ver,
             "userName": cleaned_name,
             "photoDataUri": photo_data_uri,
             **meta,
@@ -124,6 +135,8 @@ def build_photo_booth_html(
     )
     btn_border = "rgba(255, 209, 102, 0.78)" if is_cny else "rgba(255, 118, 190, 0.78)"
     status_color = "#f8d486" if is_cny else "#f5b8e0"
+    shell_max_w = "344px" if is_phone else "432px"
+    dl_width_css = "width: min(344px, 100%); justify-content: center; padding: 13px 20px; font-size: 15px;" if is_phone else "padding: 11px 26px; font-size: 14px;"
 
     return f"""<!DOCTYPE html>
 <html lang="{lang}">
@@ -158,7 +171,7 @@ def build_photo_booth_html(
       padding: 2px 0 8px 0;
     }}
     .canvas-shell {{
-      width: min(432px, 100%);
+      width: min({shell_max_w}, 100%);
       aspect-ratio: 4 / 5;
       border-radius: 18px;
       overflow: hidden;
@@ -185,9 +198,8 @@ def build_photo_booth_html(
       background: {btn_bg};
       color: #ffffff;
       border-radius: 999px;
-      padding: 11px 26px;
+      {dl_width_css}
       font-family: inherit;
-      font-size: 14px;
       font-weight: 700;
       letter-spacing: 0.04em;
       cursor: pointer;
@@ -783,7 +795,7 @@ def build_photo_booth_html(
               document.fonts.load('900 74px "Outfit"', "Happy New Year CNY 2027"),
               document.fonts.load('900 74px "Noto Sans SC"', "2027新年快乐新春快乐恭喜发财丁未羊年跨年纪念珍藏"),
               document.fonts.load('700 30px "Noto Sans SC"', "与挚爱亲友的跨年新春合照"),
-              document.fonts.load('500 22px "Noto Sans SC"', "请在左侧拍照或上传照片"),
+              document.fonts.load('500 22px "Noto Sans SC"', "请在左侧上方拍照或上传照片"),
             ]),
             new Promise((resolve) => setTimeout(resolve, 1400)),
           ]);
