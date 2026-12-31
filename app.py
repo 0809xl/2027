@@ -14,13 +14,25 @@ from animation import (
     build_cross_year_html,
     load_boston_angel_font_face_css,
 )
+from config_store import (
+    _read_secret,
+    load_live_config,
+    reset_live_config,
+    save_live_config,
+)
 from device import (
     DeviceVersion,
     detect_client_device_info,
     format_device_type_for_log,
 )
 from photo_booth import BackgroundMode, build_photo_booth_html, encode_image_data_uri
-from portal import get_gate_content, get_portal_status
+from portal import (
+    current_portal_time,
+    get_gate_content,
+    get_portal_status,
+    get_schedule_settings,
+    is_admin_edit_user,
+)
 from sheets_logger import log_visitor
 
 GOOGLE_FONTS_LINK = (
@@ -816,6 +828,132 @@ div[data-testid="stButton"] > button:hover {{
 </style>"""
 
 
+def _build_admin_css(device_version: DeviceVersion) -> str:
+    """Return clean dark admin editor styling tailored for Phone or Laptop."""
+    is_phone = device_version == "phone"
+    max_w = "460px" if is_phone else "980px"
+    pad = "1rem 0.95rem 2.5rem 0.95rem" if is_phone else "1.5rem 2rem 3rem 2rem"
+    return f"""<style>
+header[data-testid="stHeader"],
+[data-testid="stToolbar"],
+[data-testid="stDecoration"],
+footer,
+#MainMenu {{
+  display: none !important;
+}}
+
+.stApp,
+.stApp *:not([data-testid="stIconMaterial"]):not([class*="material-symbols"]):not([translate="no"]) {{
+  font-family: "Outfit", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif !important;
+}}
+
+.stApp {{
+  background:
+    radial-gradient(circle at 50% 8%, rgba(255, 58, 152, 0.16) 0%, rgba(12, 4, 18, 1) 48%, #040207 100%),
+    #040207 !important;
+  color: #ffffff !important;
+  min-height: 100vh !important;
+}}
+
+[data-testid="stAppViewContainer"] > .main,
+section.main {{
+  background: transparent !important;
+}}
+
+.block-container {{
+  max-width: {max_w} !important;
+  padding: {pad} !important;
+}}
+
+.admin-hero {{
+  margin: 0.75rem 0 1rem 0;
+  padding: 1.1rem 1.3rem;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 133, 192, 0.34);
+  background: rgba(20, 8, 28, 0.85);
+}}
+
+.admin-title {{
+  font-size: {"1.4rem" if is_phone else "1.85rem"};
+  font-weight: 900;
+  color: #ffffff;
+  margin: 0 0 0.25rem 0;
+}}
+
+.admin-sub {{
+  font-size: 0.9rem;
+  color: rgba(255, 224, 240, 0.74);
+  margin: 0 0 0.6rem 0;
+}}
+
+.admin-status-pill {{
+  display: inline-block;
+  padding: 5px 13px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  border: 1px solid rgba(255, 184, 223, 0.45);
+  background: rgba(255, 58, 152, 0.2);
+  color: #ffd6ec;
+}}
+
+.admin-section-title {{
+  font-size: 1.02rem;
+  font-weight: 800;
+  color: #ff99d6;
+  margin: 0.85rem 0 0.35rem 0;
+  letter-spacing: 0.03em;
+}}
+
+.admin-hint {{
+  font-size: 0.84rem;
+  color: rgba(255, 224, 240, 0.68);
+  margin: 0 0 0.75rem 0;
+}}
+
+div[data-testid="stTextInput"] input,
+div[data-testid="stTextArea"] textarea,
+div[data-testid="stDateInput"] input,
+div[data-testid="stTimeInput"] input {{
+  background: rgba(10, 4, 16, 0.92) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 133, 192, 0.36) !important;
+  border-radius: 12px !important;
+}}
+
+div[data-testid="stButton"] > button,
+div[data-testid="stFormSubmitButton"] > button {{
+  border-radius: 999px !important;
+  border: 1px solid rgba(255, 133, 192, 0.45) !important;
+  background: rgba(24, 10, 32, 0.86) !important;
+  color: #ffffff !important;
+  font-weight: 700 !important;
+  min-height: 40px !important;
+  padding: 6px 18px !important;
+}}
+
+div[data-testid="stFormSubmitButton"] > button,
+div[data-testid="stButton"] > button[kind="primary"] {{
+  background: linear-gradient(135deg, rgba(255, 58, 152, 0.68), rgba(147, 51, 234, 0.68)) !important;
+  border-color: #ffb8df !important;
+}}
+
+div[data-testid="stButton"] > button:hover,
+div[data-testid="stFormSubmitButton"] > button:hover {{
+  border-color: #ff7bc2 !important;
+  background: rgba(255, 58, 152, 0.35) !important;
+}}
+
+div[data-testid="stForm"] {{
+  border: 1px solid rgba(255, 133, 192, 0.24) !important;
+  border-radius: 18px !important;
+  padding: {"1rem 0.9rem" if is_phone else "1.35rem 1.4rem"} !important;
+  background: rgba(14, 6, 20, 0.78) !important;
+}}
+</style>"""
+
+
 st.set_page_config(
     page_title="2027 Cross-Year Wishes | 2027 跨年祝福",
     page_icon="🎆",
@@ -850,6 +988,14 @@ if "photo_booth" not in st.session_state:
     st.session_state.photo_booth = False
 if "start_at_finale" not in st.session_state:
     st.session_state.start_at_finale = False
+if "admin_edit_mode" not in st.session_state:
+    st.session_state.admin_edit_mode = False
+if "admin_pin_ok" not in st.session_state:
+    st.session_state.admin_pin_ok = False
+if "admin_form_rev" not in st.session_state:
+    st.session_state.admin_form_rev = 0
+if "admin_feedback" not in st.session_state:
+    st.session_state.admin_feedback = None
 
 
 def run_device_probe() -> None:
@@ -948,6 +1094,9 @@ def reset_to_startup() -> None:
     st.session_state.name_missing = False
     st.session_state.photo_booth = False
     st.session_state.start_at_finale = False
+    st.session_state.admin_edit_mode = False
+    st.session_state.admin_pin_ok = False
+    st.session_state.admin_feedback = None
 
 
 def back_to_name_prompt() -> None:
@@ -1071,6 +1220,16 @@ def render_name_prompt_page(lang: LanguageCode, device_version: DeviceVersion) -
     if submitted:
         cleaned = entered_name.strip()
         if cleaned:
+            # Secret adminedit passage: never log to visitor sheet!
+            if is_admin_edit_user(cleaned):
+                st.session_state.admin_edit_mode = True
+                st.session_state.started = False
+                st.session_state.name_missing = False
+                st.session_state.photo_booth = False
+                st.session_state.start_at_finale = False
+                st.session_state.admin_feedback = None
+                st.rerun()
+
             portal_status = get_portal_status(cleaned)
             info = st.session_state.device_info
             device_type_log = format_device_type_for_log(info, device_version)
@@ -1350,12 +1509,321 @@ def render_wishes_show(
     components.html(html_content, height=900, scrolling=False)
 
 
-if st.session_state.language is None or not st.session_state.started:
+def render_admin_edit_page(device_version: DeviceVersion) -> None:
+    """Render the secret `adminedit` panel for live schedule and text editing."""
+    st.markdown(GOOGLE_FONTS_LINK, unsafe_allow_html=True)
+    st.markdown(_build_admin_css(device_version), unsafe_allow_html=True)
+
+    # Optional PIN check if `admin_pin` is configured in Streamlit Secrets
+    required_pin = str(_read_secret("admin_pin") or "").strip()
+    if required_pin and not st.session_state.admin_pin_ok:
+        st.button("← Exit Admin Editor", key="adm_pin_exit", on_click=reset_to_startup)
+        st.markdown(
+            """<div class="admin-hero">
+  <div class="admin-title">Admin Editor Passcode</div>
+  <p class="admin-sub">Enter your admin PIN configured in Streamlit Secrets to unlock editing.</p>
+</div>""",
+            unsafe_allow_html=True,
+        )
+        with st.form("admin_pin_form"):
+            pin_val = st.text_input("Admin PIN", type="password", placeholder="Enter PIN...")
+            pin_submit = st.form_submit_button("Unlock Editor", use_container_width=True)
+        if pin_submit:
+            if pin_val.strip() == required_pin:
+                st.session_state.admin_pin_ok = True
+                st.rerun()
+            else:
+                st.error("Incorrect PIN.")
+        return
+
+    with st.container(
+        key="admin_topbar",
+        horizontal=True,
+        horizontal_alignment="distribute",
+        vertical_alignment="center",
+        gap="small",
+    ):
+        st.button("← Exit Admin Editor", key="adm_exit_btn", on_click=reset_to_startup)
+        if st.button("Reload Live Config", key="adm_reload_btn"):
+            load_live_config(force_refresh=True)
+            st.session_state.admin_form_rev += 1
+            st.session_state.admin_feedback = ("info", "Reloaded latest live config.")
+            st.rerun()
+
+    cfg = load_live_config()
+    override_mode, ny_open_dt, ny_close_dt, cny_open_dt = get_schedule_settings(cfg)
+    now_dt = current_portal_time()
+    visitor_status = get_portal_status("VisitorPreview", now=now_dt, config=cfg)
+
+    status_labels = {
+        "before_open": "LOCKED — Before Opening Notice",
+        "newyear_open": "OPEN — New Year 2027 Portal",
+        "cny_unavailable": "LOCKED — CNY Waiting Notice",
+        "cny_open": "OPEN — CNY 2027 Portal",
+    }
+    updated_at = str(cfg.get("updated_at") or "Built-in defaults")
+    st.markdown(
+        f"""<div class="admin-hero">
+  <div class="admin-title">2027 Portal Admin Editor</div>
+  <p class="admin-sub">Current time (UTC+8): {now_dt.strftime("%Y-%m-%d %H:%M")} &nbsp;·&nbsp; Last saved: {html.escape(updated_at)}</p>
+  <span class="admin-status-pill">Live Visitor Status: {html.escape(status_labels.get(visitor_status, visitor_status))}</span>
+</div>""",
+        unsafe_allow_html=True,
+    )
+
+    if st.session_state.admin_feedback:
+        kind, msg = st.session_state.admin_feedback
+        if kind == "success":
+            st.success(msg)
+        elif kind == "error":
+            st.error(msg)
+        else:
+            st.info(msg)
+
+    rev = st.session_state.admin_form_rev
+    wishes = cfg["wishes"]
+    notes = cfg["notes"]
+    gates = cfg["gates"]
+
+    override_choices = [
+        ("schedule", "Follow Automatic Schedule (UTC+8)"),
+        ("force_newyear_open", "Force OPEN — New Year 2027 Now"),
+        ("force_cny_open", "Force OPEN — CNY 2027 Now"),
+        ("force_before_open", "Force LOCK — Before Opening Notice"),
+        ("force_cny_unavailable", "Force LOCK — CNY Waiting Notice"),
+    ]
+    override_keys = [k for k, _ in override_choices]
+    override_label_map = dict(override_choices)
+    cur_override_idx = override_keys.index(override_mode) if override_mode in override_keys else 0
+
+    with st.form(f"admin_editor_form_{rev}", clear_on_submit=False):
+        tab_sched, tab_ny, tab_cny, tab_gates = st.tabs(
+            ["Schedule & Lock", "New Year Texts", "CNY Texts", "Lock Notices"]
+        )
+
+        with tab_sched:
+            st.markdown('<div class="admin-section-title">Instant Portal Override</div>', unsafe_allow_html=True)
+            chosen_override = st.selectbox(
+                "Portal Access Mode",
+                options=override_keys,
+                index=cur_override_idx,
+                format_func=lambda k: override_label_map[k],
+                key=f"adm_override_{rev}",
+            )
+
+            st.markdown('<div class="admin-section-title">Automatic Schedule Times (UTC+8)</div>', unsafe_allow_html=True)
+            st.markdown(
+                '<p class="admin-hint">Used whenever Portal Access Mode is set to "Follow Automatic Schedule (UTC+8)".</p>',
+                unsafe_allow_html=True,
+            )
+
+            c1, c2 = st.columns(2)
+            with c1:
+                ny_open_d = st.date_input("New Year Open Date", value=ny_open_dt.date(), key=f"adm_ny_od_{rev}")
+            with c2:
+                ny_open_t = st.time_input("New Year Open Time (UTC+8)", value=ny_open_dt.time().replace(second=0, microsecond=0), step=60, key=f"adm_ny_ot_{rev}")
+
+            c3, c4 = st.columns(2)
+            with c3:
+                ny_close_d = st.date_input("New Year Close Date", value=ny_close_dt.date(), key=f"adm_ny_cd_{rev}")
+            with c4:
+                ny_close_t = st.time_input("New Year Close Time (UTC+8)", value=ny_close_dt.time().replace(second=0, microsecond=0), step=60, key=f"adm_ny_ct_{rev}")
+
+            c5, c6 = st.columns(2)
+            with c5:
+                cny_open_d = st.date_input("CNY Portal Open Date", value=cny_open_dt.date(), key=f"adm_cny_od_{rev}")
+            with c6:
+                cny_open_t = st.time_input("CNY Portal Open Time (UTC+8)", value=cny_open_dt.time().replace(second=0, microsecond=0), step=60, key=f"adm_cny_ot_{rev}")
+
+        with tab_ny:
+            st.markdown('<div class="admin-section-title">New Year 2027 Wishes Slides</div>', unsafe_allow_html=True)
+            st.markdown(
+                '<p class="admin-hint">One slide per line. Use <code>/</code> inside a line to add a line break (e.g. <code>Welcome to / 2027</code>). Countdown (3, 2, 1) and Personal Note are inserted automatically.</p>',
+                unsafe_allow_html=True,
+            )
+            ny_en_wishes_txt = st.text_area(
+                "English Wishes (1 slide per line)",
+                value="\n".join(wishes["newyear_en"]),
+                height=210,
+                key=f"adm_ny_en_w_{rev}",
+            )
+            ny_en_finale = st.text_input(
+                "English Final Slide Wish (also shown on Photo Frame)",
+                value=str(wishes["newyear_en_finale"]),
+                key=f"adm_ny_en_f_{rev}",
+            )
+            ny_zh_wishes_txt = st.text_area(
+                "Chinese Wishes · 中文跨年祝福词 (每行一页，用 / 换行)",
+                value="\n".join(wishes["newyear_zh"]),
+                height=210,
+                key=f"adm_ny_zh_w_{rev}",
+            )
+            ny_zh_finale = st.text_input(
+                "Chinese Final Slide Wish · 终场祝福",
+                value=str(wishes["newyear_zh_finale"]),
+                key=f"adm_ny_zh_f_{rev}",
+            )
+
+            st.markdown('<div class="admin-section-title">Default Personal Note (All Visitors)</div>', unsafe_allow_html=True)
+            ny_en_body = st.text_area("Default Note (English)", value=str(notes["newyear_en_body"]), height=95, key=f"adm_ny_enb_{rev}")
+            ny_en_sig = st.text_input("Default Signature (English)", value=str(notes["newyear_en_sig"]), key=f"adm_ny_ens_{rev}")
+            ny_zh_body = st.text_area("Default Note (Chinese)", value=str(notes["newyear_zh_body"]), height=95, key=f"adm_ny_zhb_{rev}")
+            ny_zh_sig = st.text_input("Default Signature (Chinese)", value=str(notes["newyear_zh_sig"]), key=f"adm_ny_zhs_{rev}")
+
+            st.markdown('<div class="admin-section-title">Close Friends Custom Note</div>', unsafe_allow_html=True)
+            friends_names = st.text_input(
+                "Friend Names (comma-separated, case-insensitive)",
+                value=str(notes["friends_names"]),
+                key=f"adm_fr_names_{rev}",
+            )
+            friends_en_body = st.text_area("Close Friends Note (English)", value=str(notes["friends_en_body"]), height=95, key=f"adm_fr_enb_{rev}")
+            friends_en_sig = st.text_input("Close Friends Signature (English)", value=str(notes["friends_en_sig"]), key=f"adm_fr_ens_{rev}")
+            friends_zh_body = st.text_area("Close Friends Note (Chinese)", value=str(notes["friends_zh_body"]), height=95, key=f"adm_fr_zhb_{rev}")
+            friends_zh_sig = st.text_input("Close Friends Signature (Chinese)", value=str(notes["friends_zh_sig"]), key=f"adm_fr_zhs_{rev}")
+
+            st.markdown('<div class="admin-section-title">Special Note — Jareth</div>', unsafe_allow_html=True)
+            jareth_names = st.text_input(
+                "Name(s) for Special Note",
+                value=str(notes["jareth_names"]),
+                key=f"adm_jr_names_{rev}",
+            )
+            jareth_en_body = st.text_area("Jareth Note (English)", value=str(notes["jareth_en_body"]), height=110, key=f"adm_jr_enb_{rev}")
+            jareth_en_sig = st.text_input("Jareth Signature (English)", value=str(notes["jareth_en_sig"]), key=f"adm_jr_ens_{rev}")
+            jareth_zh_body = st.text_area("Jareth Note (Chinese)", value=str(notes["jareth_zh_body"]), height=100, key=f"adm_jr_zhb_{rev}")
+            jareth_zh_sig = st.text_input("Jareth Signature (Chinese)", value=str(notes["jareth_zh_sig"]), key=f"adm_jr_zhs_{rev}")
+
+        with tab_cny:
+            st.markdown('<div class="admin-section-title">CNY 2027 Wishes Slides</div>', unsafe_allow_html=True)
+            st.markdown(
+                '<p class="admin-hint">One slide per line; use <code>/</code> for line breaks inside a slide.</p>',
+                unsafe_allow_html=True,
+            )
+            cny_en_wishes_txt = st.text_area(
+                "CNY English Wishes (1 slide per line)",
+                value="\n".join(wishes["cny_en"]),
+                height=200,
+                key=f"adm_cny_en_w_{rev}",
+            )
+            cny_en_finale = st.text_input(
+                "CNY English Final Slide Wish",
+                value=str(wishes["cny_en_finale"]),
+                key=f"adm_cny_en_f_{rev}",
+            )
+            cny_zh_wishes_txt = st.text_area(
+                "CNY Chinese Wishes · 新春祝福词 (每行一页，用 / 换行)",
+                value="\n".join(wishes["cny_zh"]),
+                height=200,
+                key=f"adm_cny_zh_w_{rev}",
+            )
+            cny_zh_finale = st.text_input(
+                "CNY Chinese Final Slide Wish · 新春终场祝福",
+                value=str(wishes["cny_zh_finale"]),
+                key=f"adm_cny_zh_f_{rev}",
+            )
+
+            st.markdown('<div class="admin-section-title">CNY Personal Note</div>', unsafe_allow_html=True)
+            cny_en_body = st.text_area("CNY Note (English)", value=str(notes["cny_en_body"]), height=105, key=f"adm_cny_enb_{rev}")
+            cny_en_sig = st.text_input("CNY Signature (English)", value=str(notes["cny_en_sig"]), key=f"adm_cny_ens_{rev}")
+            cny_zh_body = st.text_area("CNY Note (Chinese)", value=str(notes["cny_zh_body"]), height=100, key=f"adm_cny_zhb_{rev}")
+            cny_zh_sig = st.text_input("CNY Signature (Chinese)", value=str(notes["cny_zh_sig"]), key=f"adm_cny_zhs_{rev}")
+
+        with tab_gates:
+            st.markdown('<div class="admin-section-title">Before-Opening Lock Message</div>', unsafe_allow_html=True)
+            gate_before_en = st.text_area("Before Opening (English)", value=str(gates["before_open_en"]), height=80, key=f"adm_gb_en_{rev}")
+            gate_before_zh = st.text_area("Before Opening (Chinese)", value=str(gates["before_open_zh"]), height=80, key=f"adm_gb_zh_{rev}")
+
+            st.markdown('<div class="admin-section-title">CNY Temporarily Unavailable Message</div>', unsafe_allow_html=True)
+            gate_cny_en_p = st.text_area("CNY Waiting Main Notice (English)", value=str(gates["cny_wait_en_primary"]), height=85, key=f"adm_gc_enp_{rev}")
+            gate_cny_en_s = st.text_area("CNY Waiting Festive Wishes (English)", value=str(gates["cny_wait_en_secondary"]), height=95, key=f"adm_gc_ens_{rev}")
+            gate_cny_zh_p = st.text_area("CNY Waiting Main Notice (Chinese)", value=str(gates["cny_wait_zh_primary"]), height=85, key=f"adm_gc_zhp_{rev}")
+            gate_cny_zh_s = st.text_area("CNY Waiting Festive Wishes (Chinese)", value=str(gates["cny_wait_zh_secondary"]), height=95, key=f"adm_gc_zhs_{rev}")
+
+        st.markdown("---")
+        save_clicked = st.form_submit_button("Save & Publish Changes", use_container_width=True)
+
+    if save_clicked:
+        def _split_lines(blob: str) -> list[str]:
+            return [ln.strip() for ln in blob.splitlines() if ln.strip()]
+
+        new_cfg = {
+            "schedule": {
+                "override_mode": chosen_override,
+                "newyear_open_at": f"{ny_open_d.strftime('%Y-%m-%d')} {ny_open_t.strftime('%H:%M')}",
+                "newyear_close_at": f"{ny_close_d.strftime('%Y-%m-%d')} {ny_close_t.strftime('%H:%M')}",
+                "cny_open_at": f"{cny_open_d.strftime('%Y-%m-%d')} {cny_open_t.strftime('%H:%M')}",
+            },
+            "wishes": {
+                "newyear_en": _split_lines(ny_en_wishes_txt) or wishes["newyear_en"],
+                "newyear_en_finale": ny_en_finale.strip() or wishes["newyear_en_finale"],
+                "newyear_zh": _split_lines(ny_zh_wishes_txt) or wishes["newyear_zh"],
+                "newyear_zh_finale": ny_zh_finale.strip() or wishes["newyear_zh_finale"],
+                "cny_en": _split_lines(cny_en_wishes_txt) or wishes["cny_en"],
+                "cny_en_finale": cny_en_finale.strip() or wishes["cny_en_finale"],
+                "cny_zh": _split_lines(cny_zh_wishes_txt) or wishes["cny_zh"],
+                "cny_zh_finale": cny_zh_finale.strip() or wishes["cny_zh_finale"],
+            },
+            "notes": {
+                "newyear_en_body": ny_en_body.strip(),
+                "newyear_en_sig": ny_en_sig.strip(),
+                "newyear_zh_body": ny_zh_body.strip(),
+                "newyear_zh_sig": ny_zh_sig.strip(),
+                "cny_en_body": cny_en_body.strip(),
+                "cny_en_sig": cny_en_sig.strip(),
+                "cny_zh_body": cny_zh_body.strip(),
+                "cny_zh_sig": cny_zh_sig.strip(),
+                "friends_names": friends_names.strip(),
+                "friends_en_body": friends_en_body.strip(),
+                "friends_en_sig": friends_en_sig.strip(),
+                "friends_zh_body": friends_zh_body.strip(),
+                "friends_zh_sig": friends_zh_sig.strip(),
+                "jareth_names": jareth_names.strip(),
+                "jareth_en_body": jareth_en_body.strip(),
+                "jareth_en_sig": jareth_en_sig.strip(),
+                "jareth_zh_body": jareth_zh_body.strip(),
+                "jareth_zh_sig": jareth_zh_sig.strip(),
+            },
+            "gates": {
+                "before_open_en": gate_before_en.strip(),
+                "before_open_zh": gate_before_zh.strip(),
+                "cny_wait_en_primary": gate_cny_en_p.strip(),
+                "cny_wait_en_secondary": gate_cny_en_s.strip(),
+                "cny_wait_zh_primary": gate_cny_zh_p.strip(),
+                "cny_wait_zh_secondary": gate_cny_zh_s.strip(),
+            },
+        }
+        with st.spinner("Saving and syncing live configuration..."):
+            ok, detail = save_live_config(new_cfg)
+        st.session_state.admin_feedback = ("success" if ok else "error", detail)
+        st.session_state.admin_form_rev += 1
+        st.rerun()
+
+    st.markdown("")
+    with st.expander("Reset / Security Options"):
+        st.caption(
+            "Optional security tip: you can add `admin_pin = \"your-passcode\"` in Streamlit Cloud → App Settings → Secrets to require a PIN after entering `adminedit`."
+        )
+        if st.button("Reset All Schedule & Texts to Built-In Defaults", key="adm_reset_defaults"):
+            with st.spinner("Resetting to defaults..."):
+                ok, detail = reset_live_config()
+            st.session_state.admin_feedback = (
+                "success" if ok else "error",
+                f"Reset complete. {detail}",
+            )
+            st.session_state.admin_form_rev += 1
+            st.rerun()
+
+
+if (
+    not st.session_state.admin_edit_mode
+    and (st.session_state.language is None or not st.session_state.started)
+):
     run_device_probe()
 
 active_device_version: DeviceVersion = st.session_state.device_version
 
-if st.session_state.language is None:
+if st.session_state.admin_edit_mode:
+    render_admin_edit_page(active_device_version)
+elif st.session_state.language is None:
     render_startup_page(active_device_version)
 elif not st.session_state.started:
     render_name_prompt_page(st.session_state.language, active_device_version)

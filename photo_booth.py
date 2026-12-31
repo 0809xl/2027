@@ -7,6 +7,7 @@ import json
 from typing import Literal
 
 from animation import LanguageCode, ShowMode
+from config_store import load_live_config
 from device import DeviceVersion
 
 BackgroundMode = Literal["portal", "none"]
@@ -113,6 +114,20 @@ def build_photo_booth_html(
     cleaned_name = user_name.strip()
 
     meta = dict(FINAL_WISH_TEXT[show_mode][lang])
+    live_cfg = load_live_config()
+    wishes_cfg = live_cfg.get("wishes") if isinstance(live_cfg.get("wishes"), dict) else {}
+    custom_finale = str(wishes_cfg.get(f"{show_mode}_{lang}_finale") or "").strip()
+    if custom_finale:
+        parts = [p.strip() for p in custom_finale.split("/") if p.strip()]
+        if lang == "zh":
+            meta["wish_line1"] = " ".join(parts)
+            meta["wish_line2"] = ""
+        elif len(parts) >= 2:
+            meta["wish_line1"] = " ".join(parts[:-1])
+            meta["wish_line2"] = parts[-1]
+        elif len(parts) == 1:
+            meta["wish_line1"] = parts[0]
+            meta["wish_line2"] = ""
     if is_phone:
         meta["placeholder_sub"] = meta["placeholder_sub_phone"]
     config_json = _safe_json_for_script(

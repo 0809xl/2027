@@ -13,16 +13,58 @@ function getTargetSheet_() {
   return ss.getSheets()[0];
 }
 
-function doGet() {
-  return ContentService.createTextOutput(
-    JSON.stringify({ ok: true, status: "ready", columns: 9 })
-  ).setMimeType(ContentService.MimeType.JSON);
+function getConfigSheet_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet() || SpreadsheetApp.openById(SPREADSHEET_ID);
+  var cfgSheet = ss.getSheetByName("Config");
+  if (!cfgSheet) {
+    cfgSheet = ss.insertSheet("Config");
+    cfgSheet.appendRow(["Key", "Value", "Updated (UTC+8)"]);
+  }
+  return cfgSheet;
+}
+
+function doGet(e) {
+  try {
+    var action = (e && e.parameter && e.parameter.action) ? String(e.parameter.action) : "";
+    if (action === "get_config") {
+      var cfgSheet = getConfigSheet_();
+      var raw = String(cfgSheet.getRange(2, 2).getValue() || "").trim();
+      var parsed = raw ? JSON.parse(raw) : null;
+      return ContentService.createTextOutput(
+        JSON.stringify({ ok: true, config: parsed })
+      ).setMimeType(ContentService.MimeType.JSON);
+    }
+    return ContentService.createTextOutput(
+      JSON.stringify({ ok: true, status: "ready", columns: 9, config_supported: true })
+    ).setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(
+      JSON.stringify({ ok: false, error: String(err) })
+    ).setMimeType(ContentService.MimeType.JSON);
+  }
 }
 
 function doPost(e) {
   var lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
+    var rawBody = (e && e.postData && e.postData.contents) ? e.postData.contents : "{}";
+    var body = JSON.parse(rawBody);
+
+    // Handle live config saves from the secret `adminedit` editor
+    if (body && body.action === "save_config") {
+      var cfgSheet = getConfigSheet_();
+      if (cfgSheet.getLastRow() === 0) {
+        cfgSheet.appendRow(["Key", "Value", "Updated (UTC+8)"]);
+      }
+      var serialized = JSON.stringify(body.config || {});
+      var updatedAt = String(body.updated_at || "");
+      cfgSheet.getRange(2, 1, 1, 3).setValues([["portal_config", serialized, updatedAt]]);
+      return ContentService.createTextOutput(
+        JSON.stringify({ ok: true, saved: true, updated_at: updatedAt })
+      ).setMimeType(ContentService.MimeType.JSON);
+    }
+
     var sheet = getTargetSheet_();
     var headers = ["Index", "Name", "Language", "Portal", "Timestamp (UTC+8)", "Device Type", "Brand", "Model", "OS"];
     if (sheet.getLastRow() === 0) {
@@ -35,8 +77,6 @@ function doPost(e) {
       }
     }
 
-    var rawBody = (e && e.postData && e.postData.contents) ? e.postData.contents : "{}";
-    var body = JSON.parse(rawBody);
     var name = String(body.name || "").trim();
     var language = String(body.language || "");
     var portal = String(body.portal || "");

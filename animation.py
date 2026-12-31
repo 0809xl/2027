@@ -6,8 +6,14 @@ import base64
 import json
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
+from config_store import (
+    format_slide_lines_for_display,
+    get_default_config,
+    load_live_config,
+    parse_name_list,
+)
 from device import DeviceVersion
 
 FONTS_DIR = Path(__file__).resolve().parent / "fonts"
@@ -276,64 +282,186 @@ def resolve_personal_note(
     show_mode: ShowMode,
     lang: LanguageCode,
     cleaned_name: str,
+    config: dict[str, Any] | None = None,
 ) -> tuple[str, str, str, int]:
     """Return (display_name, note_body, note_signature, note_duration_ms) for a visitor."""
+    cfg = config if isinstance(config, dict) else load_live_config()
+    notes_cfg = cfg.get("notes") if isinstance(cfg.get("notes"), dict) else {}
+
     defaults = UI_LABELS_BY_MODE[show_mode][lang]
-    default_body = defaults["noteBody"]
-    default_sig = defaults["noteSignature"]
+    body_key = f"{show_mode}_{lang}_body"
+    sig_key = f"{show_mode}_{lang}_sig"
+    default_body = str(notes_cfg.get(body_key) or defaults["noteBody"])
+    default_sig = str(notes_cfg.get(sig_key) or defaults["noteSignature"])
 
     if show_mode != "newyear":
         return (cleaned_name, default_body, default_sig, 9000)
 
     normalized = " ".join(cleaned_name.lower().split())
+    jareth_set = parse_name_list(str(notes_cfg.get("jareth_names") or JARETH_NAME))
+    friends_set = parse_name_list(
+        str(notes_cfg.get("friends_names") or ", ".join(sorted(SPECIAL_FRIEND_NAMES)))
+    )
 
-    if normalized == JARETH_NAME:
-        display_name = "Jareth" if cleaned_name.islower() else cleaned_name
+    if normalized in jareth_set:
+        display_name = "Jareth" if normalized == "jareth" and cleaned_name.islower() else cleaned_name
         if lang == "zh":
             return (
                 display_name,
-                (
-                    "很开心能和你成为朋友，在这个起起伏伏的一年里彼此陪伴。"
-                    "你真是一位很棒的朋友，和你在一起总是让我感到非常开心。"
-                    "希望你这一年过得愉快，祝你 2027 新年快乐！"
+                str(
+                    notes_cfg.get("jareth_zh_body")
+                    or (
+                        "很开心能和你成为朋友，在这个起起伏伏的一年里彼此陪伴。"
+                        "你真是一位很棒的朋友，和你在一起总是让我感到非常开心。"
+                        "希望你这一年过得愉快，祝你 2027 新年快乐！"
+                    )
                 ),
-                "- 满怀爱意，亮宇",
+                str(notes_cfg.get("jareth_zh_sig") or "- 满怀爱意，亮宇"),
                 13000,
             )
         return (
             display_name,
-            (
-                "It has been a great time being friends together, and being with you in a year "
-                "full of ups and downs. You are such a wonderful friend and being with you makes "
-                "me feel happy. I hope you have a pleasant year so far, and wish you a Happy New Year 2027."
+            str(
+                notes_cfg.get("jareth_en_body")
+                or (
+                    "It has been a great time being friends together, and being with you in a year "
+                    "full of ups and downs. You are such a wonderful friend and being with you makes "
+                    "me feel happy. I hope you have a pleasant year so far, and wish you a Happy New Year 2027."
+                )
             ),
-            "- Lots of love, Liangyu",
+            str(notes_cfg.get("jareth_en_sig") or "- Lots of love, Liangyu"),
             13000,
         )
 
-    if normalized in SPECIAL_FRIEND_NAMES:
+    if normalized in friends_set:
         if lang == "zh":
             return (
                 cleaned_name,
-                (
-                    "很开心能和你成为朋友，在这个起起伏伏的一年里彼此陪伴。"
-                    "希望你这一年过得愉快，祝你 2027 新年快乐！"
+                str(
+                    notes_cfg.get("friends_zh_body")
+                    or (
+                        "很开心能和你成为朋友，在这个起起伏伏的一年里彼此陪伴。"
+                        "希望你这一年过得愉快，祝你 2027 新年快乐！"
+                    )
                 ),
-                "- 亮宇",
+                str(notes_cfg.get("friends_zh_sig") or "- 亮宇"),
                 11000,
             )
         return (
             cleaned_name,
-            (
-                "It has been a great time being friends together, and being with you in a year "
-                "full of ups and downs. I hope you have a pleasant year so far, and wish you "
-                "a Happy New Year 2027."
+            str(
+                notes_cfg.get("friends_en_body")
+                or (
+                    "It has been a great time being friends together, and being with you in a year "
+                    "full of ups and downs. I hope you have a pleasant year so far, and wish you "
+                    "a Happy New Year 2027."
+                )
             ),
-            "- Liangyu",
+            str(notes_cfg.get("friends_en_sig") or "- Liangyu"),
             11000,
         )
 
     return (cleaned_name, default_body, default_sig, 9000)
+
+
+def _auto_wrap_phone_line(text: str, lang: LanguageCode) -> str:
+    """For custom un-broken English wish lines on Phone, wrap cleanly onto 2 lines if wide."""
+    if lang == "zh" or "\n" in text or len(text) <= 13:
+        return text
+    words = text.split()
+    if len(words) < 2:
+        return text
+    mid = len(text) / 2
+    best_idx = 1
+    best_diff = 1e9
+    acc = 0
+    for idx in range(1, len(words)):
+        acc += len(words[idx - 1]) + (1 if idx > 1 else 0)
+        diff = abs(acc - mid)
+        if diff < best_diff:
+            best_diff = diff
+            best_idx = idx
+    return " ".join(words[:best_idx]) + "\n" + " ".join(words[best_idx:])
+
+
+def build_live_sequence(
+    show_mode: ShowMode,
+    lang: LanguageCode,
+    device_version: DeviceVersion,
+    note_duration: int,
+    config: dict[str, Any],
+) -> list[dict[str, object]]:
+    """Build the slide sequence, using built-in layouts unless customized via adminedit."""
+    defaults = get_default_config()["wishes"]
+    wishes_cfg = config.get("wishes") if isinstance(config.get("wishes"), dict) else {}
+    list_key = f"{show_mode}_{lang}"
+    finale_key = f"{show_mode}_{lang}_finale"
+
+    raw_wishes = wishes_cfg.get(list_key)
+    raw_finale = wishes_cfg.get(finale_key)
+    is_custom_wishes = (
+        isinstance(raw_wishes, list)
+        and len(raw_wishes) > 0
+        and raw_wishes != defaults.get(list_key)
+    )
+    is_custom_finale = (
+        isinstance(raw_finale, str)
+        and raw_finale.strip() != ""
+        and raw_finale.strip() != str(defaults.get(finale_key) or "").strip()
+    )
+
+    if not is_custom_wishes and not is_custom_finale:
+        source = PHONE_WISH_SEQUENCES_BY_MODE if device_version == "phone" else WISH_SEQUENCES_BY_MODE
+        return [
+            {**item, "duration": note_duration} if item.get("kind") == "note" else dict(item)
+            for item in source[show_mode][lang]
+        ]
+
+    # Rebuild sequence preserving countdown (3, 2, 1), edited wishes, personal note, and finale
+    effective_wishes = (
+        [str(x).strip() for x in raw_wishes if str(x).strip()]
+        if isinstance(raw_wishes, list) and raw_wishes
+        else list(defaults[list_key])
+    )
+    effective_finale = (
+        str(raw_finale).strip()
+        if isinstance(raw_finale, str) and raw_finale.strip()
+        else str(defaults[finale_key])
+    )
+
+    items: list[dict[str, object]] = [
+        {"text": "3", "duration": 1500, "kind": "countdown"},
+        {"text": "2", "duration": 1500, "kind": "countdown"},
+        {"text": "1", "duration": 1500, "kind": "countdown"},
+    ]
+    for idx, raw_line in enumerate(effective_wishes):
+        formatted = format_slide_lines_for_display(raw_line)
+        if device_version == "phone":
+            formatted = _auto_wrap_phone_line(formatted, lang)
+        is_last_wish = idx == len(effective_wishes) - 1
+        duration = 3500 if len(formatted.replace("\n", "")) > 14 else 3300
+        items.append(
+            {
+                "text": formatted,
+                "duration": 3400 if is_last_wish else duration,
+                "kind": "happy" if is_last_wish else "wish",
+            }
+        )
+
+    note_title = (
+        ("新春寄语" if lang == "zh" else "CNY Note")
+        if show_mode == "cny"
+        else ("寄语" if lang == "zh" else "Personal Note")
+    )
+    items.append({"text": note_title, "duration": note_duration, "kind": "note"})
+
+    finale_text = format_slide_lines_for_display(effective_finale)
+    if device_version == "phone" and not is_custom_finale:
+        finale_text = str(PHONE_WISH_SEQUENCES_BY_MODE[show_mode][lang][-1]["text"])
+    elif device_version == "phone":
+        finale_text = _auto_wrap_phone_line(finale_text, lang)
+    items.append({"text": finale_text, "duration": 0, "kind": "finale"})
+    return items
 
 
 def _safe_json_for_script(value: object) -> str:
@@ -347,27 +475,25 @@ def build_cross_year_html(
     mode: ShowMode = "newyear",
     start_at_finale: bool = False,
     device_version: DeviceVersion = "laptop",
+    config: dict[str, Any] | None = None,
 ) -> str:
     """Return a self-contained fullscreen HTML document for the New Year or CNY show.
 
     Supports both ``laptop`` (widescreen desktop) and ``phone`` (portrait mobile)
-    experiences inside the same app.
+    experiences inside the same app, reading live schedule/text edits seamlessly.
     """
     lang: LanguageCode = "zh" if language == "zh" else "en"
     show_mode: ShowMode = "cny" if mode == "cny" else "newyear"
     ver: DeviceVersion = "phone" if device_version == "phone" else "laptop"
     cleaned_name = user_name.strip() or ("朋友" if lang == "zh" else "Friend")
+    live_cfg = config if isinstance(config, dict) else load_live_config()
 
-    sequence_source = (
-        PHONE_WISH_SEQUENCES_BY_MODE if ver == "phone" else WISH_SEQUENCES_BY_MODE
-    )
     display_name, note_body, note_signature, note_duration = resolve_personal_note(
-        show_mode, lang, cleaned_name
+        show_mode, lang, cleaned_name, config=live_cfg
     )
-    sequence_items = [
-        {**item, "duration": note_duration} if item.get("kind") == "note" else dict(item)
-        for item in sequence_source[show_mode][lang]
-    ]
+    sequence_items = build_live_sequence(
+        show_mode, lang, ver, note_duration, config=live_cfg
+    )
     labels = dict(UI_LABELS_BY_MODE[show_mode][lang])
     labels["noteBody"] = note_body
     labels["noteSignature"] = note_signature

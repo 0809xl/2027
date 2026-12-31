@@ -9,3 +9,4 @@ env/
 *.log
 .streamlit/secrets.toml
 visitors_log.csv
+portal_config.json

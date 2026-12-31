@@ -18,9 +18,10 @@ A bilingual (**English** / **中文**) Streamlit app that runs two seasonal, tim
   - **Laptop Version**: Widescreen side-by-side startup buttons, full labeled HUD controls, rich full-viewport fireworks, and a 2-column side-by-side Photo Booth.
 - **Live Google Sheets Visitor Log (`Index`, `Name`, `Language`, `Portal`, `Timestamp (UTC+8)`, `Device Type`, `Brand`, `Model`, `OS`)**:
   - Automatically assigns sequential numerical indices (`1, 2, 3, ...`) and silently logs each visitor's name plus browser-detected **Device Type**, **Brand**, **Model** (via High-Entropy Client Hints on Android, screen-resolution model family on iPhone, and Apple Silicon/Intel on Mac), and **OS** live to your Google Sheet (falls back to a local gitignored `visitors_log.csv` until configured).
-- **Admin Preview Access**:
+- **Admin Preview & Secret Editor Access**:
   - Enter **`admintest`** for immediate access to the **New Year 2027** portal anytime.
   - Enter **`admintestcny`** for immediate access to the **CNY 2027** festive portal anytime.
+  - Enter **`adminedit`** to open the secret **Admin Editor** (not logged to the visitor sheet) where you can live-edit open/lock times, force open/lock either portal instantly, and update wishes, personal notes, and lock notices — synced permanently to the **`Config`** tab of your Google Sheet (optional `admin_pin` supported in Streamlit Secrets).
 
 ## Connect Live Google Sheets (2 Options)
 
