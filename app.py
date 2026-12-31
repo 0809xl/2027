@@ -9,7 +9,7 @@ import streamlit.components.v1 as components
 
 from animation import LanguageCode, ShowMode, build_cross_year_html
 from photo_booth import BackgroundMode, build_photo_booth_html, encode_image_data_uri
-from portal import get_gate_content, get_portal_status, is_admin_cny_user, is_admin_newyear_user
+from portal import get_gate_content, get_portal_status
 from sheets_logger import log_visitor
 
 GOOGLE_FONTS_LINK = (
@@ -591,8 +591,6 @@ if "photo_booth" not in st.session_state:
     st.session_state.photo_booth = False
 if "start_at_finale" not in st.session_state:
     st.session_state.start_at_finale = False
-if "admin_log_toast" not in st.session_state:
-    st.session_state.admin_log_toast = ""
 
 
 def select_language(lang: LanguageCode) -> None:
@@ -718,25 +716,11 @@ def render_name_prompt_page(lang: LanguageCode) -> None:
             portal_status = get_portal_status(cleaned)
             spinner_msg = "正在开启传送门……" if lang == "zh" else "Opening portal..."
             with st.spinner(spinner_msg):
-                log_res = log_visitor(
+                log_visitor(
                     name=cleaned,
                     language=lang,
                     portal_status=portal_status,
                 )
-
-            if is_admin_newyear_user(cleaned) or is_admin_cny_user(cleaned):
-                if log_res.ok and log_res.backend in ("webhook", "gspread"):
-                    st.session_state.admin_log_toast = (
-                        f"Google Sheet updated (#{log_res.index})"
-                        if log_res.index is not None
-                        else "Google Sheet updated"
-                    )
-                else:
-                    st.session_state.admin_log_toast = (
-                        f"Sheet fallback ({log_res.backend}): {log_res.detail or 'check secrets'}"
-                    )
-            else:
-                st.session_state.admin_log_toast = ""
 
             st.session_state.user_name = cleaned
             st.session_state.started = True
@@ -933,10 +917,6 @@ def render_wishes_show(
 
     back_label = "← 语言 / Language" if lang == "zh" else "← Language / 语言"
     st.button(back_label, key="back_to_start", on_click=reset_to_startup)
-
-    if st.session_state.admin_log_toast:
-        st.toast(st.session_state.admin_log_toast)
-        st.session_state.admin_log_toast = ""
 
     # Mount the v2 bidirectional listener so the eye-catching Take Photo button
     # below 2027 (appearing ~1s after the final slide) opens the Photo Booth seamlessly.
