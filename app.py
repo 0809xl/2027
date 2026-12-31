@@ -593,16 +593,6 @@ footer,
 html, body, .stApp,
 [data-testid="stAppViewContainer"],
 section.main,
-[class*="st-key-device_probe"] {{
-  position: fixed !important;
-  width: 0 !important;
-  height: 0 !important;
-  overflow: hidden !important;
-  margin: 0 !important;
-  padding: 0 !important;
-  pointer-events: none !important;
-}}
-
 .block-container {{
   background: #000000 !important;
   margin: 0 !important;
@@ -709,16 +699,6 @@ footer,
 [data-testid="stAppViewContainer"] > .main,
 section.main {{
   background: transparent !important;
-}}
-
-[class*="st-key-device_probe"] {{
-  position: fixed !important;
-  width: 0 !important;
-  height: 0 !important;
-  overflow: hidden !important;
-  margin: 0 !important;
-  padding: 0 !important;
-  pointer-events: none !important;
 }}
 
 .block-container {{
@@ -840,14 +820,15 @@ if "start_at_finale" not in st.session_state:
 
 def run_device_probe() -> None:
     """Silently gather High-Entropy Client Hints, screen size, and GPU info once per session."""
-    if st.session_state.client_telemetry is not None:
-        return
+    already_done = st.session_state.client_telemetry is not None
     probe = get_device_probe()
     res = probe(
         key="device_probe",
-        data={"done": False, "sid": st.session_state.probe_sid},
+        data={"done": already_done, "sid": st.session_state.probe_sid},
         on_telemetry_change=lambda: None,
     )
+    if already_done:
+        return
     telemetry = None
     if res is not None:
         telemetry = (
