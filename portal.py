@@ -12,7 +12,8 @@ PortalStatus = Literal["before_open", "newyear_open", "cny_unavailable", "cny_op
 # so deployments on UTC cloud servers (e.g., Streamlit Community Cloud) stay exact.
 PORTAL_TZ = timezone(timedelta(hours=8))
 
-PORTAL_OPEN_AT = datetime(2026, 12, 31, 23, 0, 0, tzinfo=PORTAL_TZ)
+# New Year 2027 portal is open immediately; closes Jan 20, 2027 23:59 UTC+8.
+PORTAL_OPEN_AT = datetime(2025, 1, 1, 0, 0, 0, tzinfo=PORTAL_TZ)
 PORTAL_CLOSE_AT = datetime(2027, 1, 20, 23, 59, 0, tzinfo=PORTAL_TZ)
 CNY_OPEN_AT = datetime(2027, 2, 5, 20, 0, 0, tzinfo=PORTAL_TZ)
 
@@ -40,8 +41,7 @@ def get_portal_status(user_name: str, now: datetime | None = None) -> PortalStat
 
     - ``admintest`` -> immediate access to the New Year 2027 portal (``newyear_open``)
     - ``admintestcny`` -> immediate access to the CNY 2027 portal (``cny_open``)
-    - Before Dec 31, 2026 23:00 UTC+8 -> ``before_open``
-    - Dec 31, 2026 23:00 .. Jan 20, 2027 23:58:59 UTC+8 -> ``newyear_open``
+    - Now .. Jan 20, 2027 23:58:59 UTC+8 -> ``newyear_open``
     - Jan 20, 2027 23:59 .. Feb 5, 2027 19:59:59 UTC+8 -> ``cny_unavailable``
     - From Feb 5, 2027 20:00 UTC+8 onward -> ``cny_open``
     """
