@@ -35,7 +35,7 @@ WISH_SEQUENCES_BY_MODE: dict[ShowMode, dict[LanguageCode, list[dict[str, object]
             {"text": "3", "duration": 1500, "kind": "countdown"},
             {"text": "2", "duration": 1500, "kind": "countdown"},
             {"text": "1", "duration": 1500, "kind": "countdown"},
-            {"text": "With that the\n2026 season ended", "duration": 3600, "kind": "wish"},
+            {"text": "With that\nthe 2026\nseason ended", "duration": 3600, "kind": "wish"},
             {"text": "Welcome\n2027", "duration": 3300, "kind": "wish"},
             {"text": "May We", "duration": 3000, "kind": "wish"},
             {"text": "In the\nNew Year", "duration": 3300, "kind": "wish"},
@@ -43,7 +43,7 @@ WISH_SEQUENCES_BY_MODE: dict[ShowMode, dict[LanguageCode, list[dict[str, object]
             {"text": "Chase Our\nDreams", "duration": 3300, "kind": "wish"},
             {"text": "Pure Joy", "duration": 3200, "kind": "wish"},
             {"text": "Zero\nRegrets", "duration": 3300, "kind": "wish"},
-            {"text": "Gain Lots of\nPleasant Memories", "duration": 3600, "kind": "wish"},
+            {"text": "Gain Lots\nof Pleasant\nMemories", "duration": 3600, "kind": "wish"},
             {"text": "Every Wish\nCome True", "duration": 3400, "kind": "wish"},
             {"text": "Happy\nNew Year", "duration": 3400, "kind": "happy"},
             {"text": "Personal Note", "duration": 9000, "kind": "note"},
@@ -74,7 +74,7 @@ WISH_SEQUENCES_BY_MODE: dict[ShowMode, dict[LanguageCode, list[dict[str, object]
             {"text": "2", "duration": 1500, "kind": "countdown"},
             {"text": "1", "duration": 1500, "kind": "countdown"},
             {"text": "Farewell Old\nWelcome New", "duration": 3500, "kind": "wish"},
-            {"text": "Year of the\nGoat 2027", "duration": 3500, "kind": "wish"},
+            {"text": "Year of\nthe Goat\n2027", "duration": 3500, "kind": "wish"},
             {"text": "May You Have", "duration": 3100, "kind": "wish"},
             {"text": "Abundant\nJoy", "duration": 3300, "kind": "wish"},
             {"text": "Good\nHealth", "duration": 3200, "kind": "wish"},
@@ -294,7 +294,7 @@ def build_cross_year_html(
   <title>{UI_LABELS_BY_MODE[show_mode][lang]["title"]}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@500;700;900&family=Noto+Serif+SC:wght@500;700&family=Outfit:wght@400;600;700;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@500;600;700;900&family=Noto+Serif+SC:wght@500;700&family=Outfit:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
   <style>
     * {{
       box-sizing: border-box;
@@ -1631,7 +1631,7 @@ def build_cross_year_html(
 
       // ============================================================
       // 3. MORPHING DOT-MATRIX PARTICLE TEXT (SHAPE SHIFTER)
-      //    High-resolution fine micro-dots + enlarged glyphs for Chinese!
+      //    2x supersampled area-averaged sampling + crisp stroke separation
       // ============================================================
       const offscreenCanvas = document.createElement("canvas");
       const offscreenCtx = offscreenCanvas.getContext("2d", {{ willReadFrequently: true }});
@@ -1649,13 +1649,51 @@ def build_cross_year_html(
         return '"Outfit", "Montserrat", "Inter", "Segoe UI", "Helvetica Neue", Arial, sans-serif';
       }}
 
+      function measureTrackedWidth(ctx, text, tracking) {{
+        const chars = Array.from(text);
+        if (chars.length <= 1 || tracking <= 0) {{
+          return ctx.measureText(text).width;
+        }}
+        let total = 0;
+        for (let i = 0; i < chars.length; i++) {{
+          total += ctx.measureText(chars[i]).width;
+          if (i < chars.length - 1) total += tracking;
+        }}
+        return total;
+      }}
+
+      function drawTrackedText(ctx, text, cx, cy, tracking) {{
+        const chars = Array.from(text);
+        if (chars.length <= 1 || tracking <= 0) {{
+          ctx.textAlign = "center";
+          ctx.fillText(text, cx, cy);
+          return;
+        }}
+        const total = measureTrackedWidth(ctx, text, tracking);
+        let cursor = cx - total * 0.5;
+        ctx.textAlign = "left";
+        for (let i = 0; i < chars.length; i++) {{
+          const ch = chars[i];
+          const cw = ctx.measureText(ch).width;
+          ctx.fillText(ch, cursor, cy);
+          cursor += cw + tracking;
+        }}
+      }}
+
       function sampleTextShape(rawText, kind) {{
         const lines = rawText.split("\\n");
-        const isSingleChar = lines.length === 1 && lines[0].length === 1;
+        const isSingleChar = lines.length === 1 && Array.from(lines[0]).length === 1;
         const isChinese = LANGUAGE === "zh";
 
-        const maxWidth = width * (IS_PHONE ? 0.92 : (isChinese ? 0.90 : 0.86));
-        const maxHeight = height * (IS_PHONE ? (isChinese ? 0.56 : 0.52) : (isChinese ? 0.70 : 0.56));
+        // Use Bold (700) for English & countdown so inner holes (e, a, s, 6) stay open,
+        // and SemiBold (600) for multi-stroke Chinese so dense radicals never fuse into blobs.
+        const fontWeight = (isSingleChar || kind === "countdown")
+          ? 700
+          : (isChinese ? 600 : 700);
+        const trackingRatio = isSingleChar ? 0 : (isChinese ? 0.075 : 0.045);
+
+        const maxWidth = width * (IS_PHONE ? 0.90 : (isChinese ? 0.88 : 0.84));
+        const maxHeight = height * (IS_PHONE ? (isChinese ? 0.56 : 0.52) : (isChinese ? 0.68 : 0.60));
         const fontFamily = getTextFontFamily();
 
         let fontSize;
@@ -1665,87 +1703,113 @@ def build_cross_year_html(
             : Math.min(height * 0.37, width * 0.38, 300);
         }} else if (isChinese) {{
           if (lines.length === 1) {{
-            fontSize = IS_PHONE ? Math.min(height * 0.20, width * 0.30, 140) : Math.min(height * 0.38, 290);
+            fontSize = IS_PHONE ? Math.min(height * 0.20, width * 0.26, 132) : Math.min(height * 0.36, 260);
           }} else {{
-            fontSize = IS_PHONE ? Math.min(height * 0.16, width * 0.24, 118) : Math.min(height * 0.28, 225);
+            fontSize = IS_PHONE ? Math.min(height * 0.16, width * 0.23, 112) : Math.min(height * 0.27, 210);
           }}
         }} else {{
           if (lines.length === 1) {{
-            fontSize = IS_PHONE ? Math.min(height * 0.16, width * 0.26, 128) : Math.min(height * 0.27, 210);
+            fontSize = IS_PHONE ? Math.min(height * 0.16, width * 0.26, 128) : Math.min(height * 0.26, 200);
           }} else if (lines.length >= 3) {{
-            fontSize = IS_PHONE ? Math.min(height * 0.125, width * 0.21, 96) : Math.min(height * 0.15, 120);
+            fontSize = IS_PHONE ? Math.min(height * 0.125, width * 0.21, 96) : Math.min(height * 0.175, 136);
           }} else {{
-            fontSize = IS_PHONE ? Math.min(height * 0.14, width * 0.22, 108) : Math.min(height * 0.19, 152);
+            fontSize = IS_PHONE ? Math.min(height * 0.145, width * 0.22, 108) : Math.min(height * 0.20, 158);
           }}
         }}
 
-        offscreenCtx.font = `900 ${{Math.round(fontSize)}}px ${{fontFamily}}`;
+        offscreenCtx.font = `${{fontWeight}} ${{Math.round(fontSize)}}px ${{fontFamily}}`;
         let widest = 0;
+        const probeTracking = fontSize * trackingRatio;
         for (const line of lines) {{
-          widest = Math.max(widest, offscreenCtx.measureText(line).width);
+          widest = Math.max(widest, measureTrackedWidth(offscreenCtx, line, probeTracking));
         }}
         if (widest > maxWidth && widest > 0) {{
           fontSize = fontSize * (maxWidth / widest);
         }}
-        const lineHeightRatio = lines.length > 1 ? (isChinese ? 1.16 : 1.18) : 1.05;
+        const lineHeightRatio = lines.length > 1 ? (isChinese ? 1.20 : 1.22) : 1.05;
         if (lines.length * fontSize * lineHeightRatio > maxHeight) {{
           fontSize = maxHeight / (lines.length * lineHeightRatio);
         }}
-        fontSize = Math.max(IS_PHONE ? 28 : 36, Math.round(fontSize));
+        fontSize = Math.max(IS_PHONE ? 30 : 40, Math.round(fontSize));
 
         let gap;
         if (IS_PHONE) {{
           if (isChinese) {{
-            gap = Math.max(4, Math.min(7, Math.round(fontSize / 25)));
+            gap = Math.max(3, Math.min(5, Math.round(fontSize / 26)));
           }} else {{
             gap = isSingleChar
-              ? Math.max(5, Math.min(9, Math.round(fontSize / 21)))
-              : Math.max(4, Math.min(7, Math.round(fontSize / 15)));
+              ? Math.max(4, Math.min(7, Math.round(fontSize / 26)))
+              : Math.max(3, Math.min(5, Math.round(fontSize / 17)));
           }}
         }} else if (isChinese) {{
           gap = isSingleChar
-            ? Math.max(6, Math.min(9, Math.round(fontSize / 29)))
-            : Math.max(6, Math.min(8, Math.round(fontSize / 28)));
+            ? Math.max(5, Math.min(8, Math.round(fontSize / 34)))
+            : Math.max(4, Math.min(7, Math.round(fontSize / 32)));
         }} else {{
           gap = isSingleChar
-            ? Math.max(6, Math.min(13, Math.round(fontSize / 20)))
-            : Math.max(5, Math.min(11, Math.round(fontSize / 16.5)));
+            ? Math.max(5, Math.min(10, Math.round(fontSize / 26)))
+            : Math.max(4, Math.min(7, Math.round(fontSize / 21)));
         }}
 
+        // Render text once at 2x supersampled resolution so every stroke is anti-aliased evenly
+        const SS = 2;
         const w = Math.max(1, Math.floor(width));
         const h = Math.max(1, Math.floor(height));
-        offscreenCanvas.width = w;
-        offscreenCanvas.height = h;
+        const sw = w * SS;
+        const sh = h * SS;
+        offscreenCanvas.width = sw;
+        offscreenCanvas.height = sh;
 
+        offscreenCtx.clearRect(0, 0, sw, sh);
+        offscreenCtx.fillStyle = "#ffffff";
+        offscreenCtx.textBaseline = "middle";
+        offscreenCtx.font = `${{fontWeight}} ${{fontSize * SS}}px ${{fontFamily}}`;
+
+        const trackingSS = fontSize * trackingRatio * SS;
+        const lineHeightSS = fontSize * lineHeightRatio * SS;
+        const totalHSS = (lines.length - 1) * lineHeightSS;
+        const startYSS = sh * 0.5 - totalHSS * 0.5;
+
+        for (let i = 0; i < lines.length; i++) {{
+          drawTrackedText(offscreenCtx, lines[i], sw * 0.5, startYSS + i * lineHeightSS, trackingSS);
+        }}
+
+        const imgData = offscreenCtx.getImageData(0, 0, sw, sh).data;
+
+        // Area-averaged 3x3 sub-cell kernel prevents single-pixel stroke dropouts & lopsided letters
         function extractWithGap(step) {{
-          offscreenCtx.clearRect(0, 0, w, h);
-          offscreenCtx.fillStyle = "#ffffff";
-          offscreenCtx.textAlign = "center";
-          offscreenCtx.textBaseline = "middle";
-          offscreenCtx.font = `900 ${{fontSize}}px ${{fontFamily}}`;
-
-          const lineHeight = fontSize * lineHeightRatio;
-          const totalH = (lines.length - 1) * lineHeight;
-          const startY = h * 0.5 - totalH * 0.5;
-
-          for (let i = 0; i < lines.length; i++) {{
-            offscreenCtx.fillText(lines[i], w * 0.5, startY + i * lineHeight);
-          }}
-
-          const imgData = offscreenCtx.getImageData(0, 0, w, h).data;
           const pts = [];
           let minX = w, maxX = 0, minY = h, maxY = 0;
+          const cellSS = step * SS;
+          const o1 = Math.floor(cellSS * 0.25);
+          const o2 = Math.floor(cellSS * 0.50);
+          const o3 = Math.max(o2, Math.floor(cellSS * 0.75));
+          const offsets = [o1, o2, o3];
+          const alphaThreshold = isChinese ? 92 : 104;
 
-          for (let y = 0; y < h; y += step) {{
-            const rowOffset = y * w;
-            for (let x = 0; x < w; x += step) {{
-              const alpha = imgData[(rowOffset + x) * 4 + 3];
-              if (alpha > 125) {{
-                pts.push({{ x, y }});
-                if (x < minX) minX = x;
-                if (x > maxX) maxX = x;
-                if (y < minY) minY = y;
-                if (y > maxY) maxY = y;
+          for (let y = 0; y <= h - step; y += step) {{
+            const syBase = y * SS;
+            for (let x = 0; x <= w - step; x += step) {{
+              const sxBase = x * SS;
+              let sumAlpha = 0;
+              for (let ky = 0; ky < 3; ky++) {{
+                const rowOff = (syBase + offsets[ky]) * sw;
+                for (let kx = 0; kx < 3; kx++) {{
+                  sumAlpha += imgData[(rowOff + sxBase + offsets[kx]) * 4 + 3];
+                }}
+              }}
+              // Slight center boost preserves crisp corners & thin crossbars consistently
+              const centerAlpha = imgData[((syBase + o2) * sw + sxBase + o2) * 4 + 3];
+              const avgAlpha = (sumAlpha + centerAlpha) / 10;
+
+              if (avgAlpha >= alphaThreshold) {{
+                const px = x + step * 0.5;
+                const py = y + step * 0.5;
+                pts.push({{ x: px, y: py }});
+                if (px < minX) minX = px;
+                if (px > maxX) maxX = px;
+                if (py < minY) minY = py;
+                if (py > maxY) maxY = py;
               }}
             }}
           }}
@@ -1763,16 +1827,18 @@ def build_cross_year_html(
           return pts;
         }}
 
-        const maxPoints = IS_PHONE ? 2200 : (isChinese ? 3000 : 2500);
+        const maxPoints = IS_PHONE
+          ? (isChinese ? 3800 : 3400)
+          : (isChinese ? 5000 : 4400);
         let points = extractWithGap(gap);
-        while (points.length > maxPoints && gap < 18) {{
+        while (points.length > maxPoints && gap < 16) {{
           gap += 1;
           points = extractWithGap(gap);
         }}
 
         const dotRadius = isChinese
-          ? (IS_PHONE ? Math.max(1.0, Math.min(1.5, gap * 0.24)) : Math.max(1.15, Math.min(1.8, gap * 0.24)))
-          : (IS_PHONE ? Math.max(1.35, Math.min(2.4, gap * 0.36)) : Math.max(1.85, gap * 0.39));
+          ? (IS_PHONE ? Math.max(0.88, Math.min(1.45, gap * 0.30)) : Math.max(1.15, Math.min(1.75, gap * 0.28)))
+          : (IS_PHONE ? Math.max(1.05, Math.min(1.95, gap * 0.34)) : Math.max(1.35, Math.min(2.55, gap * 0.34)));
         return {{ points, dotRadius, gap }};
       }}
 
@@ -1786,7 +1852,7 @@ def build_cross_year_html(
           this.targetA = 0.98;
           this.tx = x;
           this.ty = y;
-          this.e = 0.145 + Math.random() * 0.045;
+          this.e = 0.175 + Math.random() * 0.045;
           this.isFree = false;
           this.queue = [];
           this.seed = Math.random() * Math.PI * 2;
@@ -1798,13 +1864,13 @@ def build_cross_year_html(
           this.queue.length = 0;
           if (scatterFirst) {{
             const angle = Math.random() * Math.PI * 2;
-            const dist = 20 + Math.random() * 72;
+            const dist = 16 + Math.random() * 54;
             this.queue.push({{
               x: this.x + Math.cos(angle) * dist,
               y: this.y + Math.sin(angle) * dist,
-              z: radius * (1.45 + Math.random() * 0.45),
+              z: radius * (1.35 + Math.random() * 0.35),
               a: 0.65,
-              hold: 0.02 + Math.random() * 0.035,
+              hold: 0.015 + Math.random() * 0.025,
             }});
           }}
           this.queue.push({{
@@ -1862,28 +1928,33 @@ def build_cross_year_html(
           const dist = Math.hypot(dx, dy);
 
           if (this.queue.length > 0) {{
-            this.x += dx * Math.min(1, ease * 1.65);
-            this.y += dy * Math.min(1, ease * 1.65);
+            this.x += dx * Math.min(1, ease * 1.7);
+            this.y += dy * Math.min(1, ease * 1.7);
             this.z += (this.targetZ - this.z) * Math.min(1, ease * 1.7);
-            this.a += (this.targetA - this.a) * Math.min(1, ease * 1.35);
+            this.a += (this.targetA - this.a) * Math.min(1, ease * 1.4);
             this.holdTime -= dt;
             if (dist < 18 || this.holdTime <= 0) {{
               this.advanceQueue();
             }}
+          }} else if (dist < 0.35) {{
+            this.x = this.tx;
+            this.y = this.ty;
+            this.z += (this.targetZ - this.z) * Math.min(1, ease * 2.4);
+            this.a += (this.targetA - this.a) * Math.min(1, ease * 2.0);
           }} else {{
-            this.x += dx * Math.min(1, ease * 1.8);
-            this.y += dy * Math.min(1, ease * 1.8);
-            const bloomScale = this.targetZ < 2.0 ? 0.01 : 0.024;
-            const maxBloom = this.targetZ < 2.0 ? this.targetZ * 0.85 : this.targetZ * 1.4;
+            this.x += dx * Math.min(1, ease * 1.9);
+            this.y += dy * Math.min(1, ease * 1.9);
+            const bloomScale = this.targetZ < 1.8 ? 0.008 : 0.018;
+            const maxBloom = this.targetZ < 1.8 ? this.targetZ * 0.65 : this.targetZ * 1.1;
             const flightBloom = Math.min(dist * bloomScale, maxBloom);
             const desiredZ = this.targetZ + flightBloom;
-            this.z += (desiredZ - this.z) * Math.min(1, ease * 2.0);
-            this.a += (this.targetA - this.a) * Math.min(1, ease * 1.6);
+            this.z += (desiredZ - this.z) * Math.min(1, ease * 2.1);
+            this.a += (this.targetA - this.a) * Math.min(1, ease * 1.8);
           }}
 
-          const shimmerAmp = this.targetZ < 2.0 ? 0.1 : 0.22;
-          this.renderX = this.x + (dist < 1.5 ? Math.sin(elapsedSec * 2.8 + this.seed) * shimmerAmp : 0);
-          this.renderY = this.y + (dist < 1.5 ? Math.cos(elapsedSec * 2.4 + this.seed) * shimmerAmp : 0);
+          const shimmerAmp = this.targetZ < 1.8 ? 0.07 : 0.12;
+          this.renderX = this.x + (dist < 1.0 ? Math.sin(elapsedSec * 2.6 + this.seed) * shimmerAmp : 0);
+          this.renderY = this.y + (dist < 1.0 ? Math.cos(elapsedSec * 2.2 + this.seed) * shimmerAmp : 0);
         }}
       }}
 
@@ -1908,11 +1979,11 @@ def build_cross_year_html(
         }}
       }}
 
-      function morphToText(text, kind) {{
+      function morphToText(text, kind, allowScatter = true) {{
         const {{ points, dotRadius }} = sampleTextShape(text, kind);
         shuffleArray(points);
 
-        const scatterFirst = hasRenderedFirstSlide;
+        const scatterFirst = allowScatter && hasRenderedFirstSlide;
         hasRenderedFirstSlide = true;
 
         const needed = points.length;
@@ -2473,22 +2544,36 @@ def build_cross_year_html(
       async function waitForFonts() {{
         if (!document.fonts || !document.fonts.load) return;
         try {{
+          const allChars = Array.from(
+            new Set(SEQUENCE.map((s) => s.text).join("").replace(/\\s+/g, ""))
+          ).join("");
           const loads = [
-            document.fonts.load('900 120px "Outfit"', "2026 2027 Happy New Year Welcome Season Ended CNY Goat"),
+            document.fonts.load('700 120px "Outfit"', allChars || "20262027HappyNewYear"),
+            document.fonts.load('600 120px "Outfit"', allChars || "20262027HappyNewYear"),
           ];
           if (LANGUAGE === "zh") {{
             loads.push(
-              document.fonts.load(
-                '900 120px "Noto Sans SC"',
-                "2026赛季就此落幕2027登场愿我们新的一年烦恼清零追逐梦想纯粹快乐不留遗憾收获满满美好回忆万事胜意新年快乐亲爱的亮宇辞旧迎新羊年大吉愿你喜气洋洋身体健康阖家团圆恭喜发财新春快乐"
-              )
+              document.fonts.load('600 120px "Noto Sans SC"', allChars),
+              document.fonts.load('700 120px "Noto Sans SC"', allChars)
             );
           }}
           await Promise.race([
             Promise.all(loads),
-            new Promise((resolve) => setTimeout(resolve, 1600)),
+            new Promise((resolve) => setTimeout(resolve, 2200)),
           ]);
         }} catch (_) {{}}
+      }}
+
+      let lateFontRefined = false;
+      if (document.fonts && typeof document.fonts.addEventListener === "function") {{
+        document.fonts.addEventListener("loadingdone", () => {{
+          if (lateFontRefined) return;
+          lateFontRefined = true;
+          const item = SEQUENCE[currentSlide];
+          if (item && item.kind !== "note" && hasRenderedFirstSlide) {{
+            morphToText(item.text, item.kind, false);
+          }}
+        }});
       }}
 
       let lastTime = performance.now();
